@@ -1,20 +1,21 @@
-export type DishType = "thai" | "pu" | "pupla";
-
 export type RegionKey = "cen" | "isan" | "north" | "south" | "mix" | "en";
 
 export type Mood = "calm" | "happy" | "annoy" | "angry";
 
-/** What the player builds in the mortar, and what a customer orders. */
-export interface Order {
-  type: DishType;
-  chili: number; // 0-5
-  peanut: boolean;
-}
+/** An order or a player's build: option key -> value. e.g. { type: "pu", chili: 3, peanut: false } */
+export type Order = Record<string, string | number | boolean>;
 
-export interface Build {
-  type: DishType | null;
-  chili: number;
-  peanut: boolean;
+/** One thing the player must get right for a dish. Adding a dish = adding data, not code. */
+export type OptionDef =
+  | { key: string; label: string; kind: "one"; choices: { id: string; label: string }[] }
+  | { key: string; label: string; kind: "count"; min: number; max: number; icon?: "chili" }
+  | { key: string; label: string; kind: "toggle"; on: string; off: string };
+
+export interface Menu {
+  id: string;
+  shop: string; // e.g. "ร้านส้มตำ"
+  options: OptionDef[];
+  price: { base: number; add?: Record<string, Record<string, number>> };
 }
 
 /** Customer look: [skin, hair, shirt, hatStyle 0-4] */
@@ -24,13 +25,18 @@ export interface Customer {
   id: string;
   name: string;
   region: RegionKey;
-  /** BCP-47 language prefix used for the voice: "th" or "en" */
+  menu: string; // Menu id
+  /** BCP-47 language prefix for the synthetic voice: "th" or "en" */
   lang: "th" | "en";
-  /** What the customer says (shown only when the player pays to reveal it) */
-  text: string;
-  /** The correct answer. SECURITY: must move to the server before connecting to the chain. */
-  order: Order;
-  /** Optional recorded voice file in /public/audio, e.g. "isan-somboon-01.mp3" */
+  /** Favourite order. SECURITY: must move to the server before connecting to the chain. */
+  usual: Order;
+  /** Level 1 (new): full order line that states the usual order */
+  say: string;
+  /** Level 2 (regular): shorter line, only partly states the order */
+  regularLine: string;
+  /** Sometimes (level 2-3): "the usual, but ..." */
+  twist: { text: string; change: Order };
+  /** Optional recorded voice for `say`, file in /public/audio */
   audio?: string;
   rate: number;
   pitch: number;
@@ -39,9 +45,18 @@ export interface Customer {
 
 export interface RegionInfo {
   tag: string;
+  usual: string; // how this region says "the usual" (level 3)
   annoy: string;
   ok: string;
   bad: string;
+}
+
+export type Level = 1 | 2 | 3; // 1 new, 2 regular, 3 knows-you (ขอเหมือนเดิม)
+
+export interface Bond {
+  points: number;
+  visits: number;
+  learned: boolean; // player has served the usual perfectly at least once (shows in notebook)
 }
 
 export type ServeResult =

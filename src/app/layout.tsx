@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ร้านส้มตำฟังเสียง",
-  description: "เกมร้านส้มตำที่ลูกค้าสั่งด้วยเสียงภาษาถิ่น ฟังให้ออกแล้วตำให้ถูก",
+  title: "ขอเหมือนเดิม",
+  description: "เกมร้านอาหารที่ลูกค้าสั่งด้วยเสียงภาษาถิ่น ฟังให้ออก ทำให้ถูก จนลูกค้าพูดว่าขอเหมือนเดิม",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#10201c" };

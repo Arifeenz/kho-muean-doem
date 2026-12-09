@@ -18,6 +18,8 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .lives i{width:14px;height:14px;border-radius:50%;background:var(--chili);display:block}
 .lives i.off{background:#3a4a45}
 
+.book{background:var(--lamp);color:#2a1a05;font-family:Mitr,sans-serif;font-size:14px;padding:0 12px;min-height:36px}
+
 /* Customer scene */
 .scene{position:relative;border-radius:18px;overflow:hidden;background:linear-gradient(#0c1916,#1b352e);display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:14px;align-items:end;padding:56px 16px 0}
 .awning{position:absolute;inset:0 0 auto 0;height:40px;background:repeating-linear-gradient(90deg,var(--chili) 0 36px,#fff1d6 36px 72px);border-bottom:4px solid #b8281c}
@@ -26,6 +28,8 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .who{align-self:end;text-align:center;position:relative;z-index:1}
 .who svg{width:100%;max-width:150px;display:block;margin:0 auto}
 .tag{display:inline-block;font-family:Mitr,sans-serif;font-size:13px;background:var(--lamp);color:#2a1a05;border-radius:8px;padding:1px 8px;margin-bottom:6px}
+.lvl{display:flex;flex-direction:column;align-items:center;gap:2px;margin:4px 0 6px;font-family:Mitr,sans-serif;font-size:13px;color:var(--lamp)}
+.hearts{display:inline-flex;gap:2px;vertical-align:middle}
 .talk{align-self:center;position:relative;z-index:1;margin-bottom:24px}
 .bubble{background:#fff8e8;color:#1d1b16;border-radius:16px;padding:12px 14px;min-height:72px;position:relative;font-size:17px}
 .bubble::before{content:"";position:absolute;left:-10px;bottom:18px;border:10px solid transparent;border-right-color:#fff8e8;border-left:0}
@@ -53,6 +57,11 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .serve{width:100%;background:var(--chili);font-family:Mitr,sans-serif;font-size:20px;box-shadow:0 4px 0 #9e2318}
 .serve:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #9e2318}
 
+/* Notebook */
+.book-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.book-list li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;background:#f1e6c9;border-radius:12px;padding:6px 10px}
+.book-list svg{display:block}
+
 /* Overlays */
 .over{position:fixed;inset:0;background:#081210ee;display:grid;place-items:center;padding:20px;z-index:5}
 .card{background:#fff8e8;color:#1d1b16;border-radius:20px;max-width:480px;width:100%;padding:24px;max-height:100%;overflow:auto}
@@ -65,6 +74,9 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .stats b{display:block;font-size:24px}
 .regs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .reg{background:#f1e6c9;border-radius:12px;padding:6px;width:92px;text-align:center;font-size:13px}
+.card .minor{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.card .minor button,.card .ghost{background:#efe3c2;color:#3d3627;padding:0 12px;font-size:14px}
+.card .ghost{width:100%;margin-top:8px}
 .claim{width:100%;background:#d9cfb4;color:#6b6453;margin-top:4px}
 
 @media(max-width:520px){

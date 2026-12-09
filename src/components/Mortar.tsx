@@ -1,7 +1,8 @@
-import type { Build } from "@/game/types";
+import type { Build } from "@/game/menus";
 
 export default function Mortar({ build }: { build: Build }) {
   const crab = build.type === "pu" || build.type === "pupla";
+  const chili = Number(build.chili ?? 0);
   return (
     <svg viewBox="0 0 140 110" role="img" aria-label="ครก">
       <ellipse cx="70" cy="102" rx="46" ry="6" fill="#000" opacity=".3" />
@@ -25,7 +26,7 @@ export default function Mortar({ build }: { build: Build }) {
         </>
       )}
       {build.type === "pupla" && <ellipse cx="70" cy="70" rx="38" ry="6" fill="#7a5a2e" opacity=".55" />}
-      {Array.from({ length: build.chili }, (_, i) => (
+      {Array.from({ length: chili }, (_, i) => (
         <path key={"c" + i} d={`M${36 + i * 14} 50 q6 -3 9 4 q-3 4 -9 -4z`} fill="#e5392b" />
       ))}
       {build.peanut &&
