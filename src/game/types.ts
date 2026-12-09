@@ -36,8 +36,8 @@ export interface Customer {
   regularLine: string;
   /** Sometimes (level 2-3): "the usual, but ..." */
   twist: { text: string; change: Order };
-  /** Optional recorded voice for `say`, file in /public/audio */
-  audio?: string;
+  /** true when every line has a recorded file /audio/<id>-<line>.mp3 (see docs/VOICE_SCRIPT.md) */
+  voiced?: boolean;
   rate: number;
   pitch: number;
   look: Look;
@@ -46,6 +46,7 @@ export interface Customer {
 export interface RegionInfo {
   tag: string;
   usual: string; // how this region says "the usual" (level 3)
+  known: string; // said once, when the customer first reaches level 3
   annoy: string;
   ok: string;
   bad: string;

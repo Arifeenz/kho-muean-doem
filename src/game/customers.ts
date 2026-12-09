@@ -10,12 +10,12 @@ import type { Customer, RegionInfo, RegionKey } from "./types";
  * level 3 (รู้ใจ) says only the region's `usual` phrase below
  */
 export const REGIONS: Record<RegionKey, RegionInfo> = {
-  cen: { tag: "ภาคกลาง", usual: "ขอเหมือนเดิมนะ", annoy: "ฟังดีๆ หน่อยสิ", ok: "อร่อยมาก ขอบคุณนะ", bad: "ไม่ใช่ที่สั่งนะ" },
-  isan: { tag: "อีสาน", usual: "เอาคือเก่าเด้อ", annoy: "ฟังบ่ทันบ้อ บอกไปแล้วเด้อ", ok: "แซ่บหลาย ขอบใจเด้อ", bad: "บ่แม่นที่สั่งเด้อ" },
-  north: { tag: "เหนือ", usual: "เอาเหมือนเก่าเน้อ", annoy: "บ่ได้ยินกา อู้ไปแล้วเน้อ", ok: "ลำแต้ๆ เจ้า", bad: "บ่ใช่อันที่สั่งเน้อ" },
-  south: { tag: "ใต้", usual: "เอาเหมือนเดิมหนิ", annoy: "ฟังไม่ทันพรือ บอกแล้วหนิ", ok: "หรอยจังหู", bad: "ไม่ใช่ที่สั่งหนิ" },
-  mix: { tag: "ไทยคำอังกฤษคำ", usual: "ขอ the usual เหมือนเดิมนะคะ", annoy: "ฟังดีๆ ได้มั้ยคะ seriously", ok: "Perfect เลยค่ะ อร่อยมาก", bad: "ไม่ใช่ที่สั่งอะค่ะ" },
-  en: { tag: "ลูกค้าต่างชาติ", usual: "The usual, please!", annoy: "Seriously? I already told you.", ok: "Wow, delicious! Thank you!", bad: "Hmm, that is not what I ordered." },
+  cen: { tag: "ภาคกลาง", usual: "ขอเหมือนเดิมนะ", known: "อร่อยมาก ต่อไปขอเหมือนเดิมเลยนะ", annoy: "ฟังดีๆ หน่อยสิ", ok: "อร่อยมาก ขอบคุณนะ", bad: "ไม่ใช่ที่สั่งนะ" },
+  isan: { tag: "อีสาน", usual: "เอาคือเก่าเด้อ", known: "แซ่บหลาย มื้อหน้าเอาคือเก่าเลยเด้อ", annoy: "ฟังบ่ทันบ้อ บอกไปแล้วเด้อ", ok: "แซ่บหลาย ขอบใจเด้อ", bad: "บ่แม่นที่สั่งเด้อ" },
+  north: { tag: "เหนือ", usual: "เอาเหมือนเก่าเน้อ", known: "ลำแต้ๆ เตื่อหน้าเอาเหมือนเก่าเน้อ", annoy: "บ่ได้ยินกา อู้ไปแล้วเน้อ", ok: "ลำแต้ๆ เจ้า", bad: "บ่ใช่อันที่สั่งเน้อ" },
+  south: { tag: "ใต้", usual: "เอาเหมือนเดิมหนิ", known: "หรอยจังหู คราวหน้าเอาเหมือนเดิมหนิ", annoy: "ฟังไม่ทันพรือ บอกแล้วหนิ", ok: "หรอยจังหู", bad: "ไม่ใช่ที่สั่งหนิ" },
+  mix: { tag: "ไทยคำอังกฤษคำ", usual: "ขอ the usual เหมือนเดิมนะคะ", known: "Perfect เลยค่ะ next time ขอ the usual นะคะ", annoy: "ฟังดีๆ ได้มั้ยคะ seriously", ok: "Perfect เลยค่ะ อร่อยมาก", bad: "ไม่ใช่ที่สั่งอะค่ะ" },
+  en: { tag: "ลูกค้าต่างชาติ", usual: "The usual, please!", known: "Perfect! Next time I will just say the usual.", annoy: "Seriously? I already told you.", ok: "Wow, delicious! Thank you!", bad: "Hmm, that is not what I ordered." },
 };
 
 export const CUSTOMERS: Customer[] = [

@@ -1,35 +1,66 @@
 import type { Customer } from "./types";
 
 /**
- * Plays a customer's line. Order of preference:
- * 1. a recorded file in /public/audio (customer.audio), for the main order line
- * 2. the browser's speech synthesis (placeholder voice, central-Thai accent)
- * Returns false when nothing can be played, so the UI can show the text instead.
+ * Every line a customer can say has a key. A voiced customer (customer.voiced = true)
+ * plays /audio/<customer.id>-<key>.mp3, e.g. /audio/isan-somboon-usual.mp3.
+ * Missing files fall back to the browser voice for that line only.
  */
+export type LineKey = "say" | "regular" | "twist" | "usual" | "ok" | "known" | "bad" | "annoy";
+export const LINE_KEYS: LineKey[] = ["say", "regular", "twist", "usual", "ok", "known", "bad", "annoy"];
+
+export interface Line {
+  key: LineKey;
+  text: string;
+}
+
+type Voice = Pick<Customer, "id" | "lang" | "rate" | "pitch" | "voiced">;
+
 let current: HTMLAudioElement | null = null;
+let queueId = 0;
 
 export function stopSpeech() {
+  queueId++;
   current?.pause();
   current = null;
   if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
-export function hasVoice(lang: string): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
-  return window.speechSynthesis.getVoices().some((v) => v.lang.toLowerCase().startsWith(lang));
+export function audioUrl(c: Pick<Customer, "id">, key: LineKey): string {
+  return `/audio/${c.id}-${key}.mp3`;
 }
 
-export function speak(text: string, c: Pick<Customer, "lang" | "rate" | "pitch">, audioFile?: string): boolean {
+/** True when the device has voices loaded but none for this language. */
+export function voiceMissing(lang: string): boolean {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return true;
+  const voices = window.speechSynthesis.getVoices();
+  return voices.length > 0 && !voices.some((v) => v.lang.toLowerCase().startsWith(lang));
+}
+
+/**
+ * Plays lines one after another (e.g. an annoyed remark, then the order again).
+ * Returns false when nothing can be played, so the UI can show the text instead.
+ */
+export function speakLines(c: Voice, lines: Line[]): boolean {
   stopSpeech();
-  if (audioFile) {
-    current = new Audio(`/audio/${audioFile}`);
-    current.play().catch(() => speakSynth(text, c));
-    return true;
+  if (!c.voiced) {
+    if (voiceMissing(c.lang)) return false;
+    return speakSynth(lines.map((l) => l.text).join(" "), c);
   }
-  return speakSynth(text, c);
+  const id = queueId;
+  const playAt = (i: number) => {
+    if (id !== queueId || i >= lines.length) return;
+    const next = () => playAt(i + 1);
+    const a = new Audio(audioUrl(c, lines[i].key));
+    current = a;
+    a.onended = next;
+    a.onerror = () => speakSynth(lines[i].text, c, next);
+    a.play().catch(() => speakSynth(lines[i].text, c, next));
+  };
+  playAt(0);
+  return true;
 }
 
-function speakSynth(text: string, c: Pick<Customer, "lang" | "rate" | "pitch">): boolean {
+function speakSynth(text: string, c: Voice, onEnd?: () => void): boolean {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   try {
     const u = new SpeechSynthesisUtterance(text);
@@ -38,6 +69,7 @@ function speakSynth(text: string, c: Pick<Customer, "lang" | "rate" | "pitch">):
     if (v) u.voice = v;
     u.rate = c.rate;
     u.pitch = c.pitch;
+    if (onEnd) u.onend = onEnd;
     window.speechSynthesis.speak(u);
     return true;
   } catch {

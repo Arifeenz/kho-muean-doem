@@ -12,7 +12,7 @@ import {
   applyBond, bondDelta, describeOrder, grade, levelOf, planDay, priceOf, replayPenalty, visitOrder,
 } from "@/game/rules";
 import { clearSave, demoSave, loadSave, newSave, nextDay, writeSave, type Save } from "@/game/save";
-import { speak, stopSpeech } from "@/game/speech";
+import { speakLines, stopSpeech, type LineKey } from "@/game/speech";
 import type { Bond, Customer, Level, Mood, Order } from "@/game/types";
 
 type Phase = "start" | "order" | "feedback" | "end";
@@ -72,18 +72,15 @@ function startDay(s: State, save: Save): State {
   return freshVisit({ ...initial, save, plan, turn: s.turn }, 0);
 }
 
-/** True when the device has voices loaded but none for this language. */
-function voiceMissing(lang: string): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return true;
-  const voices = window.speechSynthesis.getVoices();
-  return voices.length > 0 && !voices.some((v) => v.lang.toLowerCase().startsWith(lang));
+/** Which recorded line this visit uses. */
+function visitKey(v: Visit): LineKey {
+  if (v.twist) return "twist";
+  return v.level === 1 ? "say" : v.level === 2 ? "regular" : "usual";
 }
 
-/** Recorded audio only exists for the level-1 full order line. */
-function sayVisit(c: Customer, v: Visit, prefix = ""): boolean {
-  const audio = v.level === 1 && !v.twist && !prefix ? c.audio : undefined;
-  if (!audio && voiceMissing(c.lang)) return false;
-  return speak(prefix + v.text, c, audio);
+function sayVisit(c: Customer, v: Visit, annoyed = false): boolean {
+  const line = { key: visitKey(v), text: v.text };
+  return speakLines(c, annoyed ? [{ key: "annoy", text: REGIONS[c.region].annoy }, line] : [line]);
 }
 
 export default function Game() {
@@ -166,7 +163,7 @@ export default function Game() {
     const cost = replayPenalty(replays) * PATIENCE_SEC;
     const mood: Mood = replays >= 3 ? "angry" : replays === 2 ? "annoy" : s.mood;
     setS((p) => ({ ...p, replays, mood, patience: Math.max(1, p.patience - cost) }));
-    if (!sayVisit(c, s.visit, replays >= 2 ? region.annoy + " " : "")) reveal();
+    if (!sayVisit(c, s.visit, replays >= 2)) reveal();
   };
 
   const reveal = () => {
@@ -199,15 +196,15 @@ export default function Game() {
     let bubble: Bubble;
     let mood: Mood;
     if (r.kind === "perfect") {
-      const main = becameKnown ? `${region.ok} ต่อไปขอเหมือนเดิมเลยนะ` : region.ok;
+      const main = becameKnown ? region.known : region.ok;
       bubble = { kind: "feedback", main, sub: [`+฿${priceOf(menu, s.visit.order)} ทิป ฿${r.tip}`, bondNote].filter(Boolean).join(" · ") };
       mood = "happy";
-      speak(main, c);
+      speakLines(c, [{ key: becameKnown ? "known" : "ok", text: main }]);
     } else {
       const pay = r.kind === "minor" ? `ได้ ฿${r.earn}` : "ไม่จ่าย";
       bubble = { kind: "feedback", main: region.bad, sub: [`ที่สั่งจริง: ${r.notes.join(", ")} · ${pay}`, bondNote].filter(Boolean).join(" · ") };
       mood = r.kind === "minor" ? "annoy" : "angry";
-      speak(region.bad, c);
+      speakLines(c, [{ key: "bad", text: region.bad }]);
     }
     setS((p) => ({
       ...p, phase: "feedback", bubble, mood, money: p.money + r.earn,
