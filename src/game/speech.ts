@@ -67,8 +67,10 @@ function speakSynth(text: string, c: Voice, onEnd?: () => void): boolean {
     u.lang = c.lang === "en" ? "en-US" : "th-TH";
     const v = window.speechSynthesis.getVoices().find((v) => v.lang.toLowerCase().startsWith(c.lang));
     if (v) u.voice = v;
-    u.rate = c.rate;
-    u.pitch = c.pitch;
+    // Browser voices garble Thai when pitch moves far from 1 or rate goes above 1,
+    // so the fallback voice stays close to neutral and a little slower than normal.
+    u.rate = Math.min(0.95, Math.max(0.8, c.rate * 0.85));
+    u.pitch = Math.min(1.05, Math.max(0.95, c.pitch));
     if (onEnd) u.onend = onEnd;
     window.speechSynthesis.speak(u);
     return true;
