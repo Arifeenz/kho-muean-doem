@@ -20,6 +20,8 @@ npm run lint
 
 ## กติกาใน POC
 
+สรุปสั้นๆ ด้านล่าง รายละเอียดและเหตุผลอยู่ใน [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) ส่วนการ์ดบน chain ดู [`docs/NFT_INTEGRATION.md`](docs/NFT_INTEGRATION.md)
+
 **1 วัน** = 8 คิว · เป้า ฿380 · พลาดหนักได้ 3 ครั้ง · ลูกค้าคนเดิมแวะซ้ำได้ในวันเดียวกัน · วันถัดไปมีลูกค้าหน้าใหม่เพิ่ม 2 คน
 
 **ความสนิท 3 ระดับ** (`src/game/rules.ts`)
@@ -62,6 +64,8 @@ src/
     speech.ts         เล่นเสียง: ไฟล์อัดจริงก่อน ไม่มีค่อยใช้เสียงเบราว์เซอร์
 public/audio/         ไฟล์เสียงลูกค้า (ดู public/audio/README.md)
 docs/
+  GAME_DESIGN.md      ระบบเกมทั้งหมด: วงจรการเล่น ความสนิท คะแนน ลูกค้า AI ค่าที่ต้องจูน
+  NFT_INTEGRATION.md  ข้อตกลงฝั่งเกม ↔ ฝั่ง NFT: การ์ด, contract, จุดเชื่อม, claim flow
   ROADMAP.md          แผนถึงวันงาน + งานของแต่ละคน
   SECURITY.md         สิ่งที่ต้องทำก่อนต่อ blockchain
 ```
