@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ร้านส้มตำฟังเสียง
 
-## Getting Started
+เกมร้านส้มตำบนเว็บ ลูกค้าไม่ได้โชว์รูปอาหาร แต่**พูดสั่งด้วยเสียง** เป็นภาษาอีสาน เหนือ ใต้ กลาง ไทยคำอังกฤษคำ และภาษาอังกฤษ ผู้เล่นต้องฟังให้ออก แล้วตำให้ถูกก่อนลูกค้าหมดความอดทน
 
-First, run the development server:
+ทำเพื่อเข้าแข่งงาน **AI Arcade on KUB Chain** (15 ธ.ค. 2026)
+
+> สถานะ: **POC สำหรับทดสอบความสนุกกับเพื่อน** ยังไม่มี backend และยังไม่ต่อ blockchain
+
+## เริ่มรัน
+
+ต้องมี Node.js 20 ขึ้นไป
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # เปิด http://localhost:3000
+npm run build      # เช็กว่า build ผ่านก่อน push
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## วิธีเล่น (กติกาใน POC)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- 1 วัน = ลูกค้า 8 คน, เป้า ฿380, พลาดหนักได้ 3 ครั้ง
+- ลูกค้าพูดสั่ง: เมนู (ตำไทย / ตำปู / ตำปูปลาร้า) + พริก 0–5 เม็ด + ใส่ถั่วหรือไม่
+- ฟังซ้ำครั้งแรกฟรี ครั้งที่ 2 เสียความอดทน 20% ครั้งที่ 3 ขึ้นไปเสีย 30% และลูกค้าหัวร้อน
+- "ดูข้อความ" ช่วยได้ แต่ทิปลดครึ่ง และไม่ได้ลูกค้าประจำ
+- ถูกครบ = ได้ราคาเต็ม + ทิปตามเวลาที่เหลือ · ผิด 1 อย่าง = ได้ครึ่งราคา · ผิด 2 อย่างขึ้นไป หรือรอนานจนลูกค้าเดินหนี = พลาดหนัก
+- เสิร์ฟเป๊ะโดยไม่เปิดข้อความ = ได้ "ลูกค้าประจำ" (อนาคตจะ claim เป็น NFT บน KUB Chain)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+ตัวเลขทั้งหมดปรับได้ที่ `src/game/rules.ts`
 
-## Learn More
+## โครงสร้างโค้ด
 
-To learn more about Next.js, take a look at the following resources:
+```
+src/
+  app/                Next.js App Router (layout, page, CSS)
+  components/
+    Game.tsx          หน้าเกมทั้งหมด + state
+    Avatar.tsx        ตัวละครลูกค้า (SVG)
+    Mortar.tsx        ครก แสดงของที่ใส่
+  game/
+    types.ts          type ร่วมของทั้งเกม
+    customers.ts      ข้อมูลลูกค้า + บทพูด + ประโยคประจำภาค  ← เพิ่มลูกค้าที่นี่
+    rules.ts          กติกา/คะแนน (pure function ย้ายไป server ได้ทันที)
+    speech.ts         เล่นเสียง: ไฟล์อัดจริงก่อน ถ้าไม่มีใช้เสียงเบราว์เซอร์
+public/audio/         ไฟล์เสียงลูกค้า (ดู public/audio/README.md)
+docs/
+  ROADMAP.md          แผนจาก POC ถึงวันงาน + งานของแต่ละคน
+  SECURITY.md         สิ่งที่ต้องทำก่อนต่อ blockchain
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## เพิ่มลูกค้าใหม่
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+เพิ่ม object ใน `CUSTOMERS` ที่ `src/game/customers.ts`
 
-## Deploy on Vercel
+```ts
+{
+  id: "south-dao",            // ไม่ซ้ำ, รูปแบบ ภาค-ชื่อ
+  name: "ก๊ะดาว",
+  region: "south",           // cen | isan | north | south | mix | en
+  lang: "th",                // th | en (ภาษาของเสียงสังเคราะห์)
+  text: "บทพูดตามที่ลูกค้าพูดจริง",
+  order: { type: "pu", chili: 2, peanut: false },
+  audio: "south-dao.mp3",    // ไม่ใส่ก็ได้ ถ้ายังไม่มีไฟล์อัด
+  rate: 1, pitch: 1,
+  look: ["#c48a60", "#1a120c", "#2e6b5a", 4], // ผิว, ผม, เสื้อ, แบบหมวก 0-4
+}
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+**บทพูดภาษาถิ่นต้องให้คนในภาคนั้นตรวจก่อน merge** และให้ภาษาถิ่นออกมาน่ารัก ไม่ใช่ล้อเลียน
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## วิธีทำงานร่วมกัน
+
+1. ห้าม push ตรงเข้า `main` ทำงานบน branch ของตัวเอง เช่น `game/serve-animation`, `content/isan-lines`, `chain/erc1155`
+2. ก่อนเปิด PR รัน `npm run build` และ `npm run lint` ให้ผ่าน
+3. เปิด PR เล็กๆ ให้อีกคนกด approve แล้วค่อย merge
+4. `main` = เวอร์ชันที่ส่งให้เพื่อนเล่น ถ้า merge แล้วพัง คนที่ merge ต้องแก้หรือ revert ทันที
+5. commit message เขียนเป็นภาษาอังกฤษ
+
+## Deploy ให้เพื่อนเล่น
+
+เชื่อม repo กับ Vercel (Import Project → Next.js ใช้ค่า default) ทุกครั้งที่ merge เข้า `main` จะได้ลิงก์ใหม่อัตโนมัติ
