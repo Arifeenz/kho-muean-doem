@@ -1,6 +1,15 @@
-export default function River() {
-  return <svg className="river" viewBox="0 0 240 120" preserveAspectRatio="xMidYMax slice" shapeRendering="crispEdges" aria-hidden="true">
-    <path fill="#ffda97" d="M72 44h12v3h4v4h3v12h-3v4h-4v3H72v-3h-4v-4h-3V51h3v-4h4zM12 34h24v2H12zm9-3h9v3h-9zm90 14h37v2h-37z"/>
+export default function River({ panorama = false }: { panorama?: boolean }) {
+  return <svg className="river" viewBox="0 0 240 120" preserveAspectRatio={panorama ? "xMidYMax meet" : "xMidYMax slice"} shapeRendering="crispEdges" aria-hidden="true">
+    {panorama && <>
+      <path fill="#9e6175" d="M-400 80V55h380v-8h12v8h260v-5h18v5h370v25z"/>
+      <path fill="#563e58" d="M-400 80V65h340v-6h36v6h284v-8h24v8h360v15z"/>
+      <path fill="#447679" d="M-400 76h1040v44H-400z"/>
+      <path fill="#79aaa1" d="M-400 79h1040v2H-400zm347 12h35v2h-35zm305 8h32v2h-32z"/>
+      <path fill="#ffc476" d="M-42 64h6v6h-6zm10 0h6v6h-6zm296 0h6v6h-6zm10 0h6v6h-6z"/>
+      <path fill="#663b37" d="M-400 109h1040v11H-400z"/>
+      <path fill="#dc8550" d="M-400 110h1040v3H-400z"/>
+    </>}
+    <path className="sun" fill="#ffda97" d="M72 44h12v3h4v4h3v12h-3v4h-4v3H72v-3h-4v-4h-3V51h3v-4h4zM12 34h24v2H12zm9-3h9v3h-9zm90 14h37v2h-37z"/>
     <path fill="#9e6175" d="M0 73V55h14v5h13v-7h8v10h14v-6h9v9h52V54h14v6h70v-8h13v9h33v14z"/>
     <path fill="#563e58" d="M0 78V64h36v6h43v-5h10v-5h4v-6h4v-9h2v9h4v6h4v5h7v5h44v-8h48v4h34v13z"/>
     <path fill="#447679" d="M0 76h240v44H0z"/>

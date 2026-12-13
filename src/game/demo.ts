@@ -21,3 +21,17 @@ export function demoOutcome(index: number, bond: Bond, visit: Visit, result: Ser
     after: retry ? bond : resolved.after, earn: retry ? 0 : result.earn,
   };
 }
+
+export function bonusVisit(): Visit {
+  const c = CUSTOMER_BY_ID[lead];
+  return { level: 3, twist: true, text: c.twist.text, order: { ...c.usual, ...c.twist.change } };
+}
+
+// The card and all five main queue results are final before this optional dish.
+export function bonusOutcome(bond: Bond, result: ServeResult) {
+  const finished = result.kind === "perfect";
+  return {
+    after: bond, delta: 0, major: false, firstKnown: false, firstMemory: false,
+    retry: !finished, finished, earn: 0,
+  };
+}

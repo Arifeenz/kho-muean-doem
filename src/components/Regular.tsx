@@ -1,12 +1,14 @@
+import ReactionArt from "./ReactionArt";
+import type { Reaction } from "@/game/feedback";
 import type { Mood } from "@/game/types";
 
-export function Regular({ id, mood, size }: { id: string; mood: Mood; size?: number }) {
+export function Regular({ id, mood, size, reaction }: { reaction?: Reaction; id: string; mood: Mood; size?: number }) {
   const uncle = id === "isan-somboon";
   const aunt = id === "north-kamkaew";
   const happy = mood === "happy";
   const unsure = mood === "annoy" || mood === "angry";
   const ink = "#402737";
-  return <svg viewBox="0 0 48 54" width={size} shapeRendering="crispEdges" className={uncle ? "uncle" : aunt ? "aunt" : "man"} role="img" aria-label="ลูกค้า">
+  return <svg data-reaction={reaction} viewBox="0 0 48 54" width={size} shapeRendering="crispEdges" className={uncle ? "uncle" : aunt ? "aunt" : "man"} role="img" aria-label="ลูกค้า">
     <g className={unsure ? "puzzled" : happy ? "pleased" : ""}>
       <path fill={ink} d="M6 54V43h4v-4h7v-5h14v5h7v4h4v11z"/>
       <path fill={uncle ? "#329478" : aunt ? "#b35587" : "#379ed0"} d="M8 54v-9h4v-4h24v4h4v9z"/>
@@ -14,7 +16,7 @@ export function Regular({ id, mood, size }: { id: string; mood: Mood; size?: num
       {uncle ? <g><path fill="#bc3942" d="M11 41h7v13h-7z"/><path fill="#ffc369" d="M11 44h7v2h-7zm0 6h7v2h-7zm3-9h1v13h-1z"/></g>
         : <path fill="#ffe7a1" d="M23 47h2v2h-2zm0 4h2v2h-2z"/>}
       <path fill={ink} d="M10 12h28v9h4v10h-4v4h-4v4H14v-4h-4v-4H6V21h4z"/>
-      <path fill={aunt ? "#ffc090" : uncle ? "#ee9c63" : "#cf784e"} d="M12 15h24v8h4v6h-4v5h-4v3H16v-3h-4v-5H8v-6h4z"/>
+      <path fill={reaction === "too_spicy" ? "#ff684b" : aunt ? "#ffc090" : uncle ? "#ee9c63" : "#cf784e"} d="M12 15h24v8h4v6h-4v5h-4v3H16v-3h-4v-5H8v-6h4z"/>
       <path fill="#ffd19b" d="M14 19h19v2H14z"/>
       {uncle ? <>
         <path fill="#ddd1ba" d="M10 18h4v7h-4zm24 0h4v7h-4zM19 29h10v2H19z"/>
@@ -37,5 +39,6 @@ export function Regular({ id, mood, size }: { id: string; mood: Mood; size?: num
       <path className="lip" fill={ink} d={happy ? "M19 31h10v3h-2v2h-6v-2h-2z" : unsure ? "M22 31h4v3h-4z" : "M21 32h6v1h-6z"}/>
       {happy && <path fill="#fff4da" d="M20 31h8v2h-8z"/>}
     </g>
+    <ReactionArt kind={reaction} />
   </svg>;
 }
