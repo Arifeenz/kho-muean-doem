@@ -22,7 +22,8 @@ export default function Kitchen({ menu, build, disabled, onChange }: {
           {o.kind === "count" && (
             <>
               <button className="step" aria-label={`ลด${o.label}`} disabled={disabled} onClick={() => onChange(o.key, Math.max(o.min, Number(build[o.key]) - 1))}>−</button>
-              <div className="chilis">
+              <button className="chilis" disabled={disabled} aria-label={`${o.label} ${build[o.key]} แตะเพื่อเพิ่ม`}
+                onClick={() => onChange(o.key, Math.min(o.max, Number(build[o.key]) + 1))}>
                 {o.icon === "chili" &&
                   Array.from({ length: o.max }, (_, i) => (
                     <svg key={i} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
@@ -30,7 +31,7 @@ export default function Kitchen({ menu, build, disabled, onChange }: {
                     </svg>
                   ))}
                 <span className="num">{String(build[o.key])}</span>
-              </div>
+              </button>
               <button className="step" aria-label={`เพิ่ม${o.label}`} disabled={disabled} onClick={() => onChange(o.key, Math.min(o.max, Number(build[o.key]) + 1))}>+</button>
             </>
           )}

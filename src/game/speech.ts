@@ -18,11 +18,16 @@ type Voice = Pick<Customer, "id" | "lang" | "rate" | "pitch" | "voiced">;
 let current: HTMLAudioElement | null = null;
 let queueId = 0;
 
+export function speechActive() {
+  return !!(current && !current.ended && !current.error)
+    || !!window.speechSynthesis?.speaking || !!window.speechSynthesis?.pending;
+}
+
 export function stopSpeech() {
   queueId++;
   current?.pause();
   current = null;
-  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
 }
 
 export function audioUrl(c: Pick<Customer, "id">, key: LineKey): string {
@@ -31,7 +36,7 @@ export function audioUrl(c: Pick<Customer, "id">, key: LineKey): string {
 
 /** True when the device has voices loaded but none for this language. */
 export function voiceMissing(lang: string): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return true;
+  if (typeof window === "undefined" || !window.speechSynthesis) return true;
   const voices = window.speechSynthesis.getVoices();
   return voices.length > 0 && !voices.some((v) => v.lang.toLowerCase().startsWith(lang));
 }

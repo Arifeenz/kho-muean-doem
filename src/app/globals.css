@@ -52,7 +52,7 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .step{width:44px;background:var(--panel);border:2px solid var(--edge);font-family:Mitr,sans-serif;font-size:20px}
 .chilis{display:flex;gap:2px;min-width:110px;align-items:center;font-family:Mitr,sans-serif}
 .chilis .num{margin-left:6px}
-.mortar{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:end}
+.mortar{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:flex-end}
 .mortar svg{width:100%;max-width:150px}
 .serve{width:100%;background:var(--chili);font-family:Mitr,sans-serif;font-size:20px;box-shadow:0 4px 0 #9e2318}
 .serve:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #9e2318}
@@ -100,4 +100,76 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
   .demo .kitchen{grid-template-columns:minmax(0,1fr) 84px;gap:8px}
   .demo .row{gap:4px;margin-bottom:4px}
   .demo .opt{padding:0 6px}
+}
+
+/* Riverside stall */
+.river{position:absolute;inset:0;width:100%;height:100%;background:linear-gradient(#78669e,#f58f75 41%,#ffdd8e 64%,#529c93 65%)}
+.boat{animation:drift 24s linear infinite alternate}
+@keyframes drift{to{transform:translateX(64px)}}
+.welcome{text-align:center}
+.shop{position:relative;isolation:isolate;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;margin:-24px -24px 22px;height:clamp(145px,26vh,225px);border-bottom:9px solid #814431}
+.shop .river{z-index:-1}
+.shop .awning{height:22px}
+.shop>svg:not(.river){width:26%;max-height:75%;filter:drop-shadow(2px 3px #61394066)}
+.shop .uncle{order:1;transform:scale(1.17);transform-origin:bottom}
+.shop .aunt{order:2}
+.welcome h1{color:#723529}
+.welcome .go{margin-top:0;box-shadow:0 4px #98351f}
+.welcome .ghost{margin-top:14px}
+.welcome details{text-align:left}
+.welcome summary{text-align:center;padding:12px 0 0;font-weight:bold;cursor:pointer;color:#365e45}
+.welcome .small{margin:8px 0}
+.chilis{padding:0;background:transparent}
+.chilis:active{transform:translateY(2px)}
+.demo .scene{grid-template-rows:minmax(0,1fr) 18px;row-gap:0}
+.demo .who{display:flex;flex-direction:column;align-self:end;align-items:center}
+.demo .who>svg{order:3}
+.demo .lvl{width:100%;background:#342539ed;border-radius:9px;padding:4px;color:#ffe399}
+.demo .tag{color:#482320}
+.demo .who>svg{filter:drop-shadow(3px 3px #38253666)}
+.demo .counter{position:relative;border-top:4px solid #ffce84}
+.demo .acts button{background:#183b35}
+.demo .hud{gap:5px}
+.demo .hud b{margin-right:auto}
+.demo .hud .book{font-size:13px;padding:0 7px}
+.mute{background:#ffeac4}
+.who>svg{animation:enter .38s steps(5)}
+.who.greet>svg{animation:enter .38s steps(5),nod .36s .4s 2}
+.who .pleased,.who .puzzled,.lip{transform-origin:center;transform-box:fill-box}
+.who .pleased{animation:nod .3s ease-out 2}
+.who .aunt .pleased{animation:tilt .42s 2}
+.who .man .pleased{animation:jump .4s}
+.who .puzzled{transform:rotate(-8deg)}
+.who .man .puzzled{transform:rotate(9deg)}
+.who .aunt .puzzled{transform:translateY(-2px)}
+.chat .lip{animation:talk .23s .42s steps(2) 9 alternate}
+.pop,.gold{display:inline-block;animation:jump .5s}
+.gold{color:#894205;background:#ffe18a;border-radius:5px;padding:0 5px;margin-left:4px}
+@keyframes enter{from{transform:translate(-70%,12%);opacity:0}60%{transform:translate(-20%,-5%)}}
+@keyframes talk{to{transform:scaleY(3)}}
+@keyframes nod{50%{transform:translateY(4%) scaleY(.93)}}
+@keyframes tilt{50%{transform:rotate(7deg)}}
+@keyframes jump{45%{transform:translateY(-6px) scale(1.25)}}
+.mortar svg{overflow:visible}
+.drop{animation:drop .24s ease-in}
+@keyframes drop{from{transform:translateY(-32px)}75%{transform:translateY(3px)}}
+.pounding .pestle{animation:smash 225ms ease-in-out 2}
+@keyframes smash{0%,100%{transform:translate(0,0)}20%{transform:translate(4px,-10px)}55%{transform:translate(-7px,14px)}}
+.rhythm{height:10px;width:100%;background:#39584b;border-radius:4px;position:relative}
+.rhythm b{position:absolute;inset:0 38%;background:#ffca38;box-shadow:0 0 8px #ffc93c88}
+.rhythm i{position:absolute;top:-3px;bottom:-3px;width:4px;left:0;background:white;box-shadow:0 0 0 1px #36231a;animation:sweep 1.05s linear infinite alternate}
+@keyframes sweep{to{left:calc(100% - 4px)}}
+.mortar:has(button:disabled) .rhythm i{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){.rhythm{display:none}}
+@media(max-width:520px){
+ .demo .hud b{font-size:13px}
+ .demo .hud .book{font-size:12px;padding:0 5px}
+ .demo .mortar svg{max-width:110px;width:114%}
+ .demo .scene{min-height:330px}
+ .demo .who>svg{width:122%}
+ .demo .tag{padding:2px 4px}
+ .demo .talk{align-self:center}
+ .demo .chilis{min-width:100px}
+ .demo .kitchen{grid-template-columns:minmax(0,1fr) 94px}
+ .demo .opt{padding:0 4px}
 }

@@ -1,3 +1,4 @@
+import { Regular } from "./Regular";
 import type { Look, Mood } from "@/game/types";
 
 const MOUTH: Record<Mood, string> = {
@@ -7,7 +8,10 @@ const MOUTH: Record<Mood, string> = {
   angry: "M38 72 Q50 60 62 72",
 };
 
-export default function Avatar({ look, mood, size }: { look: Look; mood: Mood; size?: number }) {
+export default function Avatar({ id, look, mood, size }: { id?: string; look: Look; mood: Mood; size?: number }) {
+  if (id && ["isan-somboon", "south-man", "north-kamkaew"].includes(id)) {
+    return <Regular id={id} mood={mood} size={size} />;
+  }
   const [skin, hair, shirt, hat] = look;
   return (
     <svg viewBox="0 0 100 120" width={size} role="img" aria-label="ลูกค้า">
