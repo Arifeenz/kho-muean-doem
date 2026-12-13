@@ -11,13 +11,12 @@ export const MAX_STRIKES = 3;
 export const PATIENCE_SEC = 35;
 export const MAX_TIP = 30;
 export const NOTEBOOK_COST = 0.15; // share of patience lost when opening the notebook
-export const TWIST_CHANCE = 0.3;
+export const TWIST_CHANCES = [0, 0.15, 0.20, 0.25] as const; // day 1, 2, 3, 4+
 export const START_CAST = ["isan-somboon", "south-man", "cen-nid", "en-emma"];
-export const UNLOCK_PER_DAY = 2;
+export const UNLOCK_PER_DAY = 1;
 export const MAX_VISITS_PER_DAY = 3;
 
-/** Bond points needed: level 2 at 2 points, level 3 ("ขอเหมือนเดิม") at 4. */
-export const LEVEL_AT: Record<Level, number> = { 1: 0, 2: 2, 3: 4 };
+export const LEVEL_AT: Record<Level, number> = { 1: 0, 2: 1, 3: 2 };
 export const LEVEL_NAME: Record<Level, string> = { 1: "ลูกค้าใหม่", 2: "ขาประจำ", 3: "รู้ใจ" };
 
 export function levelOf(points: number): Level {
@@ -78,35 +77,76 @@ export function grade(
   return { kind: "wrong", earn: 0, notes };
 }
 
-/** Bond grows only when you got it right on your own; mistakes and walk-outs cost a point. */
-export function bondDelta(result: ServeResult | "walkout", helped: boolean): number {
-  if (result === "walkout" || result.kind === "wrong") return -1;
-  if (result.kind === "perfect" && !helped) return 1;
-  return 0;
+export const EMPTY_BOND: Bond = {
+  points: 0, visits: 0, learned: false, majorStreak: 0,
+  everKnown: false, seenUsual: false, memorySuccess: false,
+};
+
+export function twistChance(day: number): number {
+  return TWIST_CHANCES[Math.min(day, TWIST_CHANCES.length) - 1];
 }
 
-export function applyBond(b: Bond, delta: number, learnedNow: boolean): Bond {
-  return { points: Math.max(0, b.points + delta), visits: b.visits + 1, learned: b.learned || learnedNow };
-}
-
-/** What the customer orders this visit, and what they say. */
-export function visitOrder(c: Customer, level: Level, twistRoll: number, usualPhrase: string) {
-  const twist = level >= 2 && twistRoll < TWIST_CHANCE;
-  const order: Order = twist ? { ...c.usual, ...c.twist.change } : c.usual;
+/** Snapshot the level before serving. Seeing a usual and remembering it are independent. */
+export function visitOrder(c: Customer, bond: Bond, day: number, roll: number, usualPhrase: string) {
+  const level = levelOf(bond.points);
+  const eligible = level === 2 || (level === 3 && bond.seenUsual);
+  const twist = eligible && roll < twistChance(day)
+    && Object.entries(c.twist.change).some(([key, value]) => c.usual[key] !== value);
+  const order = twist ? { ...c.usual, ...c.twist.change } : c.usual;
   const text = twist ? c.twist.text : level === 1 ? c.say : level === 2 ? c.regularLine : usualPhrase;
-  return { order, text, twist };
+  return { order, text, twist, level };
 }
 
-/** Plan a day's visits: up to MAX_VISITS_PER_DAY per customer, never the same customer twice in a row. */
-export function planDay(cast: string[], rand: () => number): string[] {
-  const count: Record<string, number> = {};
-  const plan: string[] = [];
-  for (let i = 0; i < DAY_SIZE; i++) {
-    const options = cast.filter((id) => (count[id] ?? 0) < MAX_VISITS_PER_DAY && id !== plan[plan.length - 1]);
-    if (options.length === 0) break;
-    const id = options[Math.floor(rand() * options.length)];
-    count[id] = (count[id] ?? 0) + 1;
-    plan.push(id);
+export type Visit = ReturnType<typeof visitOrder>;
+
+export function recordVisit(b: Bond, visit: Visit): Bond {
+  return visit.level === 3 && !visit.twist && !b.seenUsual ? { ...b, seenUsual: true } : b;
+}
+
+/** Resolve both serving and timeout through the same per-customer rules. */
+export function resolveVisit(b: Bond, visit: Visit, result: ServeResult | "walkout", helped: boolean) {
+  const major = result === "walkout" || result.kind === "wrong";
+  const perfect = result !== "walkout" && result.kind === "perfect";
+  const earned = perfect && !helped;
+  const penalty = major && b.majorStreak === 1;
+  const points = Math.max(0, b.points + Number(earned) - Number(penalty));
+  const firstKnown = !b.everKnown && visit.level < 3 && levelOf(points) === 3;
+  const firstMemory = !b.memorySuccess && visit.level === 3 && !visit.twist && earned;
+  const after: Bond = {
+    ...recordVisit(b, visit),
+    points, visits: b.visits + 1,
+    majorStreak: major && !penalty ? 1 : 0,
+    learned: b.learned || (perfect && !visit.twist),
+    everKnown: b.everKnown || visit.level === 3 || firstKnown,
+    memorySuccess: b.memorySuccess || firstMemory,
+  };
+  return { after, major, firstKnown, firstMemory, delta: points - b.points };
+}
+
+export function chooseFeatured(cast: string[], bonds: Record<string, Bond>, previous: string, roll: number) {
+  const others = cast.filter((id) => id !== previous);
+  const candidates = others.filter((id) => levelOf(bonds[id]?.points ?? 0) < 3);
+  const pool = candidates.length ? candidates : others;
+  return pool.length ? pool[Math.floor(roll * pool.length)] : previous;
+}
+
+/** Three disjoint windows leave at least one intervening visit. Cycle through
+ * shuffled guests so even a four-person cast never needs a retry. */
+export function planDay(
+  cast: string[], featured: string, unlocked: string | null, rand: () => number,
+): string[] {
+  const guests = cast.filter((id) => id !== featured);
+  if (!cast.includes(featured) || guests.length < 3) throw new Error("Invalid daily cast");
+  for (let i = guests.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [guests[i], guests[j]] = [guests[j], guests[i]];
   }
-  return plan;
+  const guestSlots = DAY_SIZE - MAX_VISITS_PER_DAY;
+  const newcomer = unlocked ? guests.indexOf(unlocked) : -1;
+  if (newcomer >= guestSlots) guests[Math.floor(rand() * guestSlots)] = guests[newcomer];
+
+  const slots = [0, 3, 6].map((start) => start + Math.floor(rand() * 2));
+  let index = 0;
+  return Array.from({ length: DAY_SIZE }, (_, i) =>
+    slots.includes(i) ? featured : guests[index++ % guests.length]);
 }

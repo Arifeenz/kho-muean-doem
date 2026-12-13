@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test src/game/rules.test.ts src/game/save.test.ts src/game/demo.test.ts",
     "voice-script": "tsx scripts/voice-script.ts"
   },
   "dependencies": {

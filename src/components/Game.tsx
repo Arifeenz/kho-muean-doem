@@ -5,22 +5,26 @@ import Avatar from "./Avatar";
 import Hearts from "./Hearts";
 import Kitchen from "./Kitchen";
 import Mortar from "./Mortar";
+import { DEMO_PLAN, demoOutcome, demoVisit } from "@/game/demo";
 import { CUSTOMER_BY_ID, REGIONS } from "@/game/customers";
 import { MENUS, emptyBuild, type Build } from "@/game/menus";
 import {
   DAY_SIZE, GOAL, LEVEL_NAME, MAX_STRIKES, NOTEBOOK_COST, PATIENCE_SEC,
-  applyBond, bondDelta, describeOrder, grade, levelOf, planDay, priceOf, replayPenalty, visitOrder,
+  EMPTY_BOND, describeOrder, grade, levelOf, planDay, priceOf, recordVisit,
+  replayPenalty, resolveVisit, visitOrder, type Visit,
 } from "@/game/rules";
-import { clearSave, demoSave, loadSave, newSave, nextDay, writeSave, type Save } from "@/game/save";
+import { clearSave, demoSave, loadSave, newSave, nextDay, writeSave, type Mode, type Save } from "@/game/save";
 import { speakLines, stopSpeech, type LineKey } from "@/game/speech";
-import type { Bond, Customer, Level, Mood, Order } from "@/game/types";
+import type { Bond, Customer, Mood } from "@/game/types";
 
 type Phase = "start" | "order" | "feedback" | "end";
 type Bubble = { kind: "hidden" | "text" | "feedback"; main: string; sub?: string };
-interface Visit { order: Order; text: string; twist: boolean; level: Level }
+
 
 interface State {
   phase: Phase;
+  mode: Mode;
+  retry: boolean;
   save: Save;
   plan: string[];
   index: number;
@@ -40,36 +44,44 @@ interface State {
   notebook: boolean;
 }
 
-const NO_BOND: Bond = { points: 0, visits: 0, learned: false };
-const bondOf = (save: Save, id: string) => save.bonds[id] ?? NO_BOND;
+const bondOf = (save: Save, id: string) => save.bonds[id] ?? EMPTY_BOND;
+
+function withBond(save: Save, id: string, bond: Bond): Save {
+  return { ...save, bonds: { ...save.bonds, [id]: bond } };
+}
+
+function majorNote(bond: Bond, delta: number) {
+  if (delta < 0) return "ความสนิท −1";
+  return bond.majorStreak ? "พลาดหนักครั้งแรก ความสนิทคงเดิม" : "ความสนิทคงเดิม";
+}
 
 const initial: State = {
-  phase: "start", save: newSave(), plan: [], index: 0, turn: 0, money: 0, strikes: 0, perfect: 0, newlyKnown: [],
+  phase: "start", mode: "normal", retry: false, save: newSave(), plan: [], index: 0, turn: 0, money: 0, strikes: 0, perfect: 0, newlyKnown: [],
   visit: null, patience: PATIENCE_SEC, replays: 0, revealed: false, peeked: false, mood: "happy",
   build: { type: "pupla", chili: 2, peanut: true },
   bubble: { kind: "hidden", main: "กดเปิดร้าน แล้วลูกค้าจะเริ่มสั่ง" }, notebook: false,
 };
 
-function freshVisit(s: State, index: number): State {
+function freshVisit(s: State, index: number, roll: number): State {
   const c = CUSTOMER_BY_ID[s.plan[index]];
-  const level = levelOf(bondOf(s.save, c.id).points);
-  const v = visitOrder(c, level, Math.random(), REGIONS[c.region].usual);
+  const before = bondOf(s.save, c.id);
+  const visit = s.mode === "demo" ? demoVisit(index, before)
+    : visitOrder(c, before, s.save.day, roll, REGIONS[c.region].usual);
+  const seen = recordVisit(before, visit);
   return {
-    ...s, phase: "order", index, turn: s.turn + 1, visit: { ...v, level }, patience: PATIENCE_SEC, replays: 0,
+    ...s, phase: "order", retry: false, index, turn: s.turn + 1, visit, patience: PATIENCE_SEC, replays: 0,
+    save: seen === before ? s.save : withBond(s.save, c.id, seen),
     revealed: false, peeked: false, mood: "calm", build: emptyBuild(MENUS[c.menu]), notebook: false,
-    bubble: { kind: "hidden", main: level === 3 ? "ลูกค้ารู้ใจเดินเข้ามา..." : "กำลังสั่ง... ตั้งใจฟัง" },
+    bubble: { kind: "hidden", main: visit.level === 3 ? "ลูกค้ารู้ใจเดินเข้ามา..." : "กำลังสั่ง... ตั้งใจฟัง" },
   };
 }
 
-function advance(s: State): State {
+function advance(s: State, roll: number): State {
   const i = s.index + 1;
-  if (i >= s.plan.length || s.strikes >= MAX_STRIKES) return { ...s, phase: "end", notebook: false, save: nextDay(s.save, s.money) };
-  return freshVisit(s, i);
-}
-
-function startDay(s: State, save: Save): State {
-  const plan = planDay(save.cast, Math.random);
-  return freshVisit({ ...initial, save, plan, turn: s.turn }, 0);
+  if (i >= s.plan.length || s.strikes >= MAX_STRIKES) {
+    return { ...s, phase: "end", notebook: false, save: nextDay(s.save, s.money, roll) };
+  }
+  return freshVisit(s, i, roll);
 }
 
 /** Which recorded line this visit uses. */
@@ -78,13 +90,14 @@ function visitKey(v: Visit): LineKey {
   return v.level === 1 ? "say" : v.level === 2 ? "regular" : "usual";
 }
 
-function sayVisit(c: Customer, v: Visit, annoyed = false): boolean {
+function sayVisit(c: Customer, v: Visit, onFailure: () => void, annoyed = false) {
   const line = { key: visitKey(v), text: v.text };
-  return speakLines(c, annoyed ? [{ key: "annoy", text: REGIONS[c.region].annoy }, line] : [line]);
+  if (!speakLines(c, annoyed ? [{ key: "annoy", text: REGIONS[c.region].annoy }, line] : [line], onFailure)) onFailure();
 }
 
 export default function Game() {
   const [s, setS] = useState<State>(initial);
+  const demo = s.mode === "demo";
   const c = CUSTOMER_BY_ID[s.plan[s.index]] ?? CUSTOMER_BY_ID["isan-somboon"];
   const region = REGIONS[c.region];
   const menu = MENUS[c.menu];
@@ -100,22 +113,23 @@ export default function Game() {
 
   // Persist progress whenever it changes.
   useEffect(() => {
-    if (s.phase !== "start") writeSave(s.save);
-  }, [s.save, s.phase]);
+    if (s.phase !== "start") writeSave(s.save, s.mode);
+  }, [s.save, s.phase, s.mode]);
 
   // Patience timer.
   useEffect(() => {
-    if (s.phase !== "order") return;
+    if (demo || s.phase !== "order") return;
     const id = setInterval(() => {
       setS((p) => {
-        if (p.phase !== "order") return p;
+        if (p.phase !== "order" || !p.visit) return p;
         const patience = Math.max(0, p.patience - 0.1);
         if (patience <= 0) {
           const cid = p.plan[p.index];
-          const save = { ...p.save, bonds: { ...p.save.bonds, [cid]: applyBond(bondOf(p.save, cid), bondDelta("walkout", false), false) } };
+          const { after, delta } = resolveVisit(bondOf(p.save, cid), p.visit, "walkout", false);
+          const save = withBond(p.save, cid, after);
           return {
-            ...p, save, patience: 0, phase: "feedback", strikes: p.strikes + 1, mood: "angry",
-            bubble: { kind: "feedback", main: "รอนานเกินไป ลูกค้าเดินหนีแล้ว", sub: "ความสนิท −1" },
+            ...p, save, notebook: false, patience: 0, phase: "feedback", strikes: p.strikes + 1, mood: "angry",
+            bubble: { kind: "feedback", main: "รอนานเกินไป ลูกค้าเดินหนีแล้ว", sub: majorNote(after, delta) },
           };
         }
         const mood = patience / PATIENCE_SEC < 0.35 && p.mood === "calm" ? "annoy" : p.mood;
@@ -123,32 +137,54 @@ export default function Game() {
       });
     }, 100);
     return () => clearInterval(id);
-  }, [s.phase]);
+  }, [s.phase, demo]);
 
-  // Speak when a new customer arrives.
+  // Automatic captions do not count as a player-requested hint.
+  function showFallback(visit: Visit) {
+    setS((p) => p.phase === "order" && p.visit === visit && !p.revealed
+      ? { ...p, bubble: { kind: "text", main: visit.text, sub: "เล่นเสียงไม่ได้ เลยแสดงข้อความแทน" } }
+      : p);
+  }
+
   useEffect(() => {
-    if (s.turn === 0 || !s.visit) return;
-    const cust = CUSTOMER_BY_ID[s.plan[s.index]];
-    const v = s.visit;
-    const t = setTimeout(() => {
-      if (!sayVisit(cust, v)) {
-        setS((p) => ({ ...p, bubble: { kind: "text", main: v.text, sub: "เครื่องนี้ไม่มีเสียงภาษานี้ เลยแสดงข้อความแทน" } }));
-      }
-    }, 400);
+    const visit = s.visit;
+    if (s.phase !== "order" || !visit || s.replays > 0) return;
+    const t = setTimeout(() => sayVisit(c, visit, () => showFallback(visit)), 400);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.turn]);
+  }, [c, s.phase, s.visit, s.replays]);
 
   // Next customer after feedback.
   useEffect(() => {
-    if (s.phase !== "feedback") return;
-    const t = setTimeout(() => setS(advance), 2800);
+    if (demo || s.phase !== "feedback") return;
+    const t = setTimeout(() => {
+      const roll = Math.random();
+      setS((p) => p.phase === "feedback" && p.turn === s.turn ? advance(p, roll) : p);
+    }, 2800);
     return () => clearTimeout(t);
-  }, [s.phase, s.turn]);
+  }, [s.phase, s.turn, demo]);
 
   const canAct = s.phase === "order";
 
-  const begin = (save: Save) => setS((p) => startDay(p, save));
+  const startDemo = () => {
+    stopSpeech();
+    setS(freshVisit({ ...initial, mode: "demo", save: demoSave(), plan: [...DEMO_PLAN], turn: s.turn }, 0, 1));
+  };
+
+  const exitDemo = () => {
+    stopSpeech();
+    setS({ ...initial, save: loadSave() ?? newSave(), turn: s.turn + 1 });
+  };
+
+  const continueDemo = () => {
+    stopSpeech();
+    setS((p) => p.mode === "demo" && p.phase === "feedback" && p.turn === s.turn
+      ? freshVisit(p, p.retry ? p.index : p.index + 1, 1) : p);
+  };
+
+  const begin = (save: Save) => {
+    const plan = planDay(save.cast, save.featured, save.unlocked, Math.random);
+    setS(freshVisit({ ...initial, save, plan, turn: s.turn }, 0, Math.random()));
+  };
   const resetAll = () => {
     clearSave();
     setS((p) => ({ ...p, save: newSave() }));
@@ -160,10 +196,11 @@ export default function Game() {
   const replay = () => {
     if (!canAct || !s.visit) return;
     const replays = s.replays + 1;
-    const cost = replayPenalty(replays) * PATIENCE_SEC;
+    const cost = demo ? 0 : replayPenalty(replays) * PATIENCE_SEC;
     const mood: Mood = replays >= 3 ? "angry" : replays === 2 ? "annoy" : s.mood;
     setS((p) => ({ ...p, replays, mood, patience: Math.max(1, p.patience - cost) }));
-    if (!sayVisit(c, s.visit, replays >= 2)) reveal();
+    const visit = s.visit;
+    sayVisit(c, visit, () => showFallback(visit), replays >= 2);
   };
 
   const reveal = () => {
@@ -174,7 +211,7 @@ export default function Game() {
 
   const openNotebook = () => {
     if (canAct && !s.peeked) {
-      setS((p) => ({ ...p, notebook: true, peeked: true, patience: Math.max(1, p.patience - NOTEBOOK_COST * PATIENCE_SEC) }));
+      setS((p) => ({ ...p, notebook: true, peeked: true, patience: demo ? p.patience : Math.max(1, p.patience - NOTEBOOK_COST * PATIENCE_SEC) }));
     } else {
       setS((p) => ({ ...p, notebook: true }));
     }
@@ -188,30 +225,35 @@ export default function Game() {
     }
     const helped = s.revealed || s.peeked;
     const r = grade(menu, s.build, s.visit.order, s.patience, helped);
-    const delta = bondDelta(r, helped);
-    const before = bondOf(s.save, c.id);
-    const after = applyBond(before, delta, r.kind === "perfect" && !s.visit.twist);
-    const becameKnown = levelOf(after.points) === 3 && levelOf(before.points) < 3;
-    const bondNote = delta > 0 ? "ความสนิท +1" : delta < 0 ? "ความสนิท −1" : helped && r.kind === "perfect" ? "ใช้ตัวช่วย ความสนิทไม่เพิ่ม" : "";
+    const attempt = demo ? demoOutcome(s.index, bond, s.visit, r, helped) : null;
+    const { after, delta, major, firstKnown, firstMemory } = attempt ?? resolveVisit(bond, s.visit, r, helped);
+    const retry = attempt?.retry ?? false;
+    const bondNote = major ? majorNote(after, delta)
+      : delta > 0 ? "ความสนิท +1" : helped && r.kind === "perfect" ? "ใช้ตัวช่วย ความสนิทไม่เพิ่ม" : "";
     let bubble: Bubble;
     let mood: Mood;
     if (r.kind === "perfect") {
-      const main = becameKnown ? region.known : region.ok;
-      bubble = { kind: "feedback", main, sub: [`+฿${priceOf(menu, s.visit.order)} ทิป ฿${r.tip}`, bondNote].filter(Boolean).join(" · ") };
+      const main = firstKnown ? region.known : region.ok;
+      const praise = firstMemory ? `คุณจำ${c.name}ได้แล้ว!` : main;
+      bubble = { kind: "feedback", main: praise, sub: [`+฿${priceOf(menu, s.visit.order)} ทิป ฿${r.tip}`, bondNote].filter(Boolean).join(" · ") };
       mood = "happy";
-      speakLines(c, [{ key: becameKnown ? "known" : "ok", text: main }]);
+      speakLines(c, [{ key: firstKnown ? "known" : "ok", text: main }]);
     } else {
-      const pay = r.kind === "minor" ? `ได้ ฿${r.earn}` : "ไม่จ่าย";
-      bubble = { kind: "feedback", main: region.bad, sub: [`ที่สั่งจริง: ${r.notes.join(", ")} · ${pay}`, bondNote].filter(Boolean).join(" · ") };
+      const pay = demo ? "ลองอีกครั้งได้" : r.kind === "minor" ? `ได้ ฿${r.earn}` : "ไม่จ่าย";
+      bubble = { kind: "feedback", main: region.bad, sub: [`ที่สั่งจริง: ${r.notes.join(", ")} · ${pay}`, demo ? "" : bondNote].filter(Boolean).join(" · ") };
       mood = r.kind === "minor" ? "annoy" : "angry";
       speakLines(c, [{ key: "bad", text: region.bad }]);
     }
-    setS((p) => ({
-      ...p, phase: "feedback", bubble, mood, money: p.money + r.earn,
-      strikes: p.strikes + (r.kind === "wrong" ? 1 : 0),
-      perfect: p.perfect + (r.kind === "perfect" ? 1 : 0),
-      newlyKnown: becameKnown ? [...p.newlyKnown, c.id] : p.newlyKnown,
-      save: { ...p.save, bonds: { ...p.save.bonds, [c.id]: after } },
+    if (retry && helped && r.kind === "perfect") {
+      bubble.sub = "ลองเสิร์ฟเองโดยไม่เปิดสมุดหรือดูข้อความ เพื่อให้ลุงจำคุณได้";
+    }
+    setS((p) => p.phase !== "order" || p.turn !== s.turn ? p : ({
+      ...p, phase: attempt?.finished ? "end" : "feedback", retry, bubble, mood,
+      money: p.money + (attempt?.earn ?? r.earn),
+      strikes: p.strikes + Number(!demo && major),
+      perfect: p.perfect + Number(!retry && r.kind === "perfect"),
+      newlyKnown: !demo && firstKnown ? [...p.newlyKnown, c.id] : p.newlyKnown,
+      save: withBond(p.save, c.id, after),
     }));
   };
 
@@ -221,11 +263,16 @@ export default function Game() {
   const served = s.phase === "start" ? 0 : Math.min(s.index + 1, s.plan.length || DAY_SIZE);
   const dayShown = s.phase === "end" ? s.save.day - 1 : s.save.day;
   const knownCount = s.save.cast.filter((id) => levelOf(bondOf(s.save, id).points) === 3).length;
-  const level = s.visit?.level ?? 1;
+  const level = levelOf(bond.points);
 
   return (
-    <div className="game">
+    <div className={demo ? "game demo" : "game"}>
       <header className="hud">
+        {demo ? <>
+          <b>DEMO · {served}/{s.plan.length}</b>
+          <button className="book" onClick={startDemo}>เริ่มเดโมใหม่</button>
+          <button className="book" onClick={exitDemo}>ออกจากเดโม</button>
+        </> : <>
         <div className="title">ขอเหมือนเดิม</div>
         <div>วันที่ <b>{dayShown}</b></div>
         <div>เงิน <b>฿{s.money}</b> / ฿{GOAL}</div>
@@ -233,8 +280,9 @@ export default function Game() {
         <div className="lives" aria-label={`พลาดหนักไปแล้ว ${s.strikes} จาก ${MAX_STRIKES}`}>
           {Array.from({ length: MAX_STRIKES }, (_, k) => <i key={k} className={k < s.strikes ? "off" : ""} />)}
         </div>
+        </>}
         <button className="book" onClick={openNotebook} disabled={s.phase === "feedback"}>
-          สมุดจด{canAct && !s.peeked ? " (เสียเวลา)" : ""}
+          สมุดจด{!demo && canAct && !s.peeked ? " (เสียเวลา)" : ""}
         </button>
       </header>
 
@@ -253,11 +301,13 @@ export default function Game() {
             {s.bubble.kind === "feedback" && <span className="fb">{s.bubble.main}</span>}
             {s.bubble.sub && <div className="sub">{s.bubble.sub}</div>}
           </div>
-          <div className="pat"><div style={{ width: `${pct}%`, background: barColor }} /></div>
-          <div className="acts">
+          {!demo && <div className="pat"><div style={{ width: `${pct}%`, background: barColor }} /></div>}
+          {demo && s.phase === "feedback" ? (
+            <button className="serve demo-next" onClick={continueDemo}>{s.retry ? "ลองคิวเดิมอีกครั้ง" : "ไปคิวถัดไป"}</button>
+          ) : <div className="acts">
             <button onClick={replay} disabled={!canAct}>ฟังอีกครั้ง</button>
-            <button onClick={reveal} disabled={!canAct || s.revealed}>ดูข้อความ (ทิปลดครึ่ง)</button>
-          </div>
+            <button onClick={reveal} disabled={!canAct || s.bubble.kind === "text"}>{demo ? "ดูข้อความ" : "ดูข้อความ (ทิปลดครึ่ง)"}</button>
+          </div>}
         </div>
         <div className="counter" />
       </main>
@@ -274,7 +324,7 @@ export default function Game() {
         <div className="over" onClick={() => setS((p) => ({ ...p, notebook: false }))}>
           <div className="card" onClick={(e) => e.stopPropagation()}>
             <h1>สมุดจดลูกค้า</h1>
-            <p className="small">เปิดสมุดระหว่างลูกค้าสั่ง เสียความอดทน {Math.round(NOTEBOOK_COST * 100)}% และรอบนั้นความสนิทจะไม่เพิ่ม</p>
+            <p className="small">{demo ? "เปิดสมุดแล้วความสนิทจะไม่เพิ่ม หากเป็นคิวลุงสมบัติต้องลองใหม่" : `เปิดสมุดระหว่างลูกค้าสั่ง เสียความอดทน ${Math.round(NOTEBOOK_COST * 100)}% และรอบนั้นความสนิทจะไม่เพิ่ม`}</p>
             <ul className="book-list">
               {s.save.cast.map((id) => {
                 const cu = CUSTOMER_BY_ID[id];
@@ -300,19 +350,38 @@ export default function Game() {
           <div className="card">
             <h1>ขอเหมือนเดิม</h1>
             <p>คุณคือแม่ค้าส้มตำ ลูกค้าจากทุกภาคพูดสั่งด้วยสำเนียงของตัวเอง ไม่มีรูปให้ดู ต้องฟังแล้วตำให้ถูก</p>
-            <p>เสิร์ฟถูกบ่อยๆ ลูกค้าจะสนิทขึ้น จาก<b>ลูกค้าใหม่</b>ที่สั่งเต็มประโยค เป็น<b>ขาประจำ</b>ที่พูดสั้นลง จนเป็น<b>ลูกค้ารู้ใจ</b>ที่เดินมาพูดแค่ &ldquo;ขอเหมือนเดิม&rdquo; คุณต้องจำเองว่าเขากินอะไร</p>
+            <p>เสิร์ฟถูกเองสองครั้ง ลูกค้าจะสนิทขึ้น จาก<b>ลูกค้าใหม่</b>ที่สั่งเต็มประโยค เป็น<b>ขาประจำ</b>ที่พูดสั้นลง จนเป็น<b>ลูกค้ารู้ใจ</b>ที่เดินมาพูดแค่ &ldquo;ขอเหมือนเดิม&rdquo; คุณต้องจำเองว่าเขากินอะไร</p>
             <p className="small">วันละ {DAY_SIZE} คิว · เป้า ฿{GOAL} · พลาดหนักได้ {MAX_STRIKES} ครั้ง · ฟังซ้ำบ่อยลูกค้าหัวร้อน · ความคืบหน้าเก็บไว้ในเบราว์เซอร์นี้</p>
             <button className="go" onClick={() => begin(s.save)}>เปิดร้าน วันที่ {s.save.day} (เปิดเสียงด้วย)</button>
             <div className="minor">
               {s.save.day > 1 && <button onClick={resetAll}>เริ่มร้านใหม่ตั้งแต่วันแรก</button>}
-              <button onClick={() => begin(demoSave())}>โหมดเดโม: มีลูกค้ารู้ใจแล้ว 3 คน</button>
+              <button onClick={startDemo}>ทดลองเล่น 5 คิว</button>
+              <span className="small">ประมาณ 1 นาที · ไม่จับเวลา</span>
             </div>
             <p className="small">ต้นแบบทดสอบ: บทพูดเป็นตัวอย่างที่ต้องให้คนในแต่ละภาคตรวจ เสียงใช้เสียงอ่านของเบราว์เซอร์</p>
           </div>
         </div>
       )}
 
-      {s.phase === "end" && !s.notebook && (
+      {demo && s.phase === "end" && (
+        <div className="over">
+          <div className="card demo-result">
+            <h1>{s.bubble.main}</h1>
+            <div className="preview">
+              <Avatar look={c.look} mood="happy" size={104} />
+              <b>{c.name} · {region.tag}</b>
+              <span>ลูกค้า{LEVEL_NAME[level]}</span>
+              <Hearts points={bond.points} />
+              <span>จำเมนูได้เองโดยไม่ใช้ตัวช่วย</span>
+            </div>
+            <p className="small">การ์ดตัวอย่างสำหรับ DEMO เท่านั้น ยังไม่ได้ Mint NFT บน Blockchain</p>
+            <button className="go" onClick={startDemo}>เล่นเดโมอีกครั้ง</button>
+            <button className="ghost" onClick={exitDemo}>กลับหน้าหลัก</button>
+          </div>
+        </div>
+      )}
+
+      {!demo && s.phase === "end" && !s.notebook && (
         <div className="over">
           <div className="card">
             <h1>{won ? "ปิดร้านกำไรงาม" : s.strikes >= MAX_STRIKES ? "วันนี้ร้านเจ๊ง" : "ยังไม่ถึงเป้า"}</h1>
@@ -336,9 +405,9 @@ export default function Game() {
                 <button className="claim" disabled>Claim การ์ดลูกค้ารู้ใจบน KUB Chain (เร็วๆ นี้)</button>
               </>
             ) : (
-              <p className="small">ยังไม่มีลูกค้าใหม่ที่รู้ใจ เสิร์ฟถูกเองโดยไม่ใช้ตัวช่วย ความสนิทจะเพิ่มทีละขั้น</p>
+              <p className="small">ยังไม่มีลูกค้าใหม่ที่รู้ใจ เสิร์ฟถูกเองโดยไม่ดูข้อความหรือสมุดจด จะได้ความสนิทเพิ่มครั้งละ 1 แต้ม</p>
             )}
-            <p className="small">พรุ่งนี้มีลูกค้าหน้าใหม่แวะมาเพิ่ม</p>
+            {s.save.unlocked && <p className="small">พรุ่งนี้มีลูกค้าหน้าใหม่แวะมาเพิ่ม</p>}
             <button className="go" onClick={() => begin(s.save)}>เปิดร้าน วันที่ {s.save.day}</button>
             <button className="ghost" onClick={openNotebook}>เปิดสมุดจด</button>
           </div>

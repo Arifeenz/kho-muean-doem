@@ -40,27 +40,34 @@ export function voiceMissing(lang: string): boolean {
  * Plays lines one after another (e.g. an annoyed remark, then the order again).
  * Returns false when nothing can be played, so the UI can show the text instead.
  */
-export function speakLines(c: Voice, lines: Line[]): boolean {
+export function speakLines(c: Voice, lines: Line[], onFailure?: () => void): boolean {
   stopSpeech();
+  const id = queueId;
+  const fail = () => { if (id === queueId) onFailure?.(); };
   if (!c.voiced) {
     if (voiceMissing(c.lang)) return false;
-    return speakSynth(lines.map((l) => l.text).join(" "), c);
+    return speakSynth(lines.map((l) => l.text).join(" "), c, undefined, fail);
   }
-  const id = queueId;
   const playAt = (i: number) => {
     if (id !== queueId || i >= lines.length) return;
     const next = () => playAt(i + 1);
     const a = new Audio(audioUrl(c, lines[i].key));
     current = a;
     a.onended = next;
-    a.onerror = () => speakSynth(lines[i].text, c, next);
-    a.play().catch(() => speakSynth(lines[i].text, c, next));
+    let triedSynth = false;
+    const fallback = () => {
+      if (id !== queueId || triedSynth) return;
+      triedSynth = true;
+      if (voiceMissing(c.lang) || !speakSynth(lines[i].text, c, next, fail)) fail();
+    };
+    a.onerror = fallback;
+    a.play().catch(fallback);
   };
   playAt(0);
   return true;
 }
 
-function speakSynth(text: string, c: Voice, onEnd?: () => void): boolean {
+function speakSynth(text: string, c: Voice, onEnd?: () => void, onFailure?: () => void): boolean {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   try {
     const u = new SpeechSynthesisUtterance(text);
@@ -72,6 +79,7 @@ function speakSynth(text: string, c: Voice, onEnd?: () => void): boolean {
     u.rate = Math.min(0.95, Math.max(0.8, c.rate * 0.85));
     u.pitch = Math.min(1.05, Math.max(0.95, c.pitch));
     if (onEnd) u.onend = onEnd;
+    if (onFailure) u.onerror = onFailure;
     window.speechSynthesis.speak(u);
     return true;
   } catch {
