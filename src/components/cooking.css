@@ -1,0 +1,43 @@
+.auto-cook { width:100%; font-size:.86em; background:#234d43; border:2px solid #65977b; min-height:40px; padding:0 }
+.game .mortar:has(.auto-cook,.cooked) svg { height:min(14dvh,19vw); width:auto }
+.beat.cooked { height:40px }
+.game .who.returned>svg:not([data-reaction=too_spicy]) { animation:none }
+.game:has(.cook-scene) { height:100dvh; grid-template-rows:auto minmax(0,1fr) }
+.cook-scene {
+  display:flex; align-items:center; justify-content:center; gap:4vw; container-type:size;
+  background:radial-gradient(ellipse at 32% 20%,#ffcb6344,transparent 63%),
+    repeating-linear-gradient(0deg,#542637 0 4px,#88452d 4px 10px,#ad5d36 10px 26px,#a75532 26px 29px,#ad5d36 29px 84px,#d77c40 84px 88px);
+  box-shadow:inset 0 0 10vw #461534aa;
+}
+.cook-scene canvas {
+  width:min(62cqw,100cqh); height:auto; aspect-ratio:1; image-rendering:pixelated;
+  touch-action:none; cursor:pointer; border-radius:10%; animation:approach .3s ease-out;
+}
+.cook-scene:has(canvas:focus-visible) .cook-guide { outline:3px dashed #ffdf84; outline-offset:-8px }
+.cook-scene[data-stage=mix] canvas {cursor:grab}
+.cook-scene[data-stage=mix] canvas:active {cursor:grabbing}
+@keyframes approach {from{transform:scale(.84);opacity:.3}}
+.cook-guide {
+  text-align:center; width:min(30cqw,460px); padding:1.2em; border:4px solid #52302a;
+  border-radius:16px; background:#fff0c9; color:#502829;
+  box-shadow:inset 0 0 0 4px #efbc6c,0 8px #59302388;
+  display:grid; gap:.52em; justify-items:center; align-content:center; min-height:16em;
+}
+.cook-steps {display:flex;gap:.5em;font-weight:700;font-size:.9em}
+.cook-steps span {padding:.28em .64em;background:#f3d69a;border-radius:6px}
+.cook-steps [aria-current] {color:#fff6bc;background:#195945}
+.cook-guide h2 {margin:0;font:1.26em Mitr,sans-serif}
+.cook-guide strong {font-size:1.35em;color:#a12e1e}
+.cook-guide progress,.cook-beat {width:90%;accent-color:#246343}
+.cook-beat .rhythm {margin:6px 0 10px}
+.cook-guide button {background:#196048; color:white; padding-inline:1.5em}
+@media(prefers-reduced-motion:reduce){.cook-beat{display:none}}
+@media(max-aspect-ratio:1/1){
+  .cook-scene {flex-direction:column;gap:2cqh}
+  .cook-scene canvas {width:min(100cqw,60cqh)}
+  .cook-guide {width:min(94cqw,460px);padding:.85em;gap:.25em;min-height:13em;font-size:clamp(14px,2.35cqh,22px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .cook-guide{font-size:13px;padding:.7em;min-height:0;gap:.2em;width:36cqw}
+  .cook-scene{gap:1vw}
+}
