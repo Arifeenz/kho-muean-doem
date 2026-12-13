@@ -58,6 +58,10 @@ export interface Bond {
   points: number;
   visits: number;
   learned: boolean; // player has served the usual perfectly at least once (shows in notebook)
+  majorStreak: 0 | 1;
+  everKnown: boolean;
+  seenUsual: boolean;
+  memorySuccess: boolean;
 }
 
 export type ServeResult =

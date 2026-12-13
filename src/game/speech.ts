@@ -18,11 +18,16 @@ type Voice = Pick<Customer, "id" | "lang" | "rate" | "pitch" | "voiced">;
 let current: HTMLAudioElement | null = null;
 let queueId = 0;
 
+export function speechActive() {
+  return !!(current && !current.ended && !current.error)
+    || !!window.speechSynthesis?.speaking || !!window.speechSynthesis?.pending;
+}
+
 export function stopSpeech() {
   queueId++;
   current?.pause();
   current = null;
-  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
 }
 
 export function audioUrl(c: Pick<Customer, "id">, key: LineKey): string {
@@ -31,7 +36,7 @@ export function audioUrl(c: Pick<Customer, "id">, key: LineKey): string {
 
 /** True when the device has voices loaded but none for this language. */
 export function voiceMissing(lang: string): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return true;
+  if (typeof window === "undefined" || !window.speechSynthesis) return true;
   const voices = window.speechSynthesis.getVoices();
   return voices.length > 0 && !voices.some((v) => v.lang.toLowerCase().startsWith(lang));
 }
@@ -40,27 +45,34 @@ export function voiceMissing(lang: string): boolean {
  * Plays lines one after another (e.g. an annoyed remark, then the order again).
  * Returns false when nothing can be played, so the UI can show the text instead.
  */
-export function speakLines(c: Voice, lines: Line[]): boolean {
+export function speakLines(c: Voice, lines: Line[], onFailure?: () => void): boolean {
   stopSpeech();
+  const id = queueId;
+  const fail = () => { if (id === queueId) onFailure?.(); };
   if (!c.voiced) {
     if (voiceMissing(c.lang)) return false;
-    return speakSynth(lines.map((l) => l.text).join(" "), c);
+    return speakSynth(lines.map((l) => l.text).join(" "), c, undefined, fail);
   }
-  const id = queueId;
   const playAt = (i: number) => {
     if (id !== queueId || i >= lines.length) return;
     const next = () => playAt(i + 1);
     const a = new Audio(audioUrl(c, lines[i].key));
     current = a;
     a.onended = next;
-    a.onerror = () => speakSynth(lines[i].text, c, next);
-    a.play().catch(() => speakSynth(lines[i].text, c, next));
+    let triedSynth = false;
+    const fallback = () => {
+      if (id !== queueId || triedSynth) return;
+      triedSynth = true;
+      if (voiceMissing(c.lang) || !speakSynth(lines[i].text, c, next, fail)) fail();
+    };
+    a.onerror = fallback;
+    a.play().catch(fallback);
   };
   playAt(0);
   return true;
 }
 
-function speakSynth(text: string, c: Voice, onEnd?: () => void): boolean {
+function speakSynth(text: string, c: Voice, onEnd?: () => void, onFailure?: () => void): boolean {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
   try {
     const u = new SpeechSynthesisUtterance(text);
@@ -72,6 +84,7 @@ function speakSynth(text: string, c: Voice, onEnd?: () => void): boolean {
     u.rate = Math.min(0.95, Math.max(0.8, c.rate * 0.85));
     u.pitch = Math.min(1.05, Math.max(0.95, c.pitch));
     if (onEnd) u.onend = onEnd;
+    if (onFailure) u.onerror = onFailure;
     window.speechSynthesis.speak(u);
     return true;
   } catch {

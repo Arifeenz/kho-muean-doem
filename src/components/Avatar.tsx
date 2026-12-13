@@ -1,3 +1,6 @@
+import ReactionArt from "./ReactionArt";
+import type { Reaction } from "@/game/feedback";
+import { Regular } from "./Regular";
 import type { Look, Mood } from "@/game/types";
 
 const MOUTH: Record<Mood, string> = {
@@ -7,10 +10,13 @@ const MOUTH: Record<Mood, string> = {
   angry: "M38 72 Q50 60 62 72",
 };
 
-export default function Avatar({ look, mood, size }: { look: Look; mood: Mood; size?: number }) {
+export default function Avatar({ id, look, mood, size, reaction }: { reaction?: Reaction; id?: string; look: Look; mood: Mood; size?: number }) {
+  if (id && ["isan-somboon", "south-man", "north-kamkaew"].includes(id)) {
+    return <Regular reaction={reaction} id={id} mood={mood} size={size} />;
+  }
   const [skin, hair, shirt, hat] = look;
   return (
-    <svg viewBox="0 0 100 120" width={size} role="img" aria-label="ลูกค้า">
+    <svg data-reaction={reaction} viewBox="0 0 100 120" width={size} role="img" aria-label="ลูกค้า">
       <path d="M14 120 Q16 92 50 90 Q84 92 86 120Z" fill={shirt} />
       <rect x="42" y="78" width="16" height="16" fill={skin} />
       <ellipse cx="50" cy="52" rx="28" ry="31" fill={skin} />
@@ -41,6 +47,7 @@ export default function Avatar({ look, mood, size }: { look: Look; mood: Mood; s
       )}
       {mood === "annoy" && <path d="M33 42 L44 43 M67 42 L56 43" stroke="#1d1b16" strokeWidth="3" />}
       <path d={MOUTH[mood]} stroke="#1d1b16" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <g transform="translate(2 -3) scale(2)"><ReactionArt kind={reaction} /></g>
     </svg>
   );
 }
