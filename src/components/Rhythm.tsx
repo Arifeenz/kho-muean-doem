@@ -11,7 +11,7 @@ export function inGold(bar: HTMLDivElement | null) {
 }
 
 export default function Rhythm({ bar }: { bar: RefObject<HTMLDivElement | null> }) {
-  return <div className="rhythm" ref={bar} title="เสิร์ฟตอนแถบสีทองเพื่อรับคำชมพิเศษ ไม่มีผลต่อคะแนน">
+  return <div className="rhythm" ref={bar} title="จับจังหวะตอนแถบสีทองเพื่อรับคำชมพิเศษ ไม่มีผลต่อคะแนน">
     <b /><i />
   </div>;
 }

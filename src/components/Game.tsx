@@ -1,12 +1,16 @@
 "use client";
 
+import { DayScore, Results, Standings } from "./Scores";
+import { EMPTY_SCORE, maximumDemo, normalize, scoreAttempt, type Score, type Settings } from "@/game/performance";
+import CookingScene from "./CookingScene";
+import { ENABLE_INTERACTIVE_COOKING, onBeat, type CookingResult } from "@/game/cooking";
 import River from "./River";
 import Rhythm, { inGold, SHOW_RHYTHM } from "./Rhythm";
 import Combo from "./Combo";
 import { EMPTY_RUN, reactionFor, updateRun, type Reaction, type Run } from "@/game/feedback";
 import { createPound } from "@/game/pound";
 import { kitchenSound, silence, disposeAudio } from "@/game/sfx";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "./Avatar";
 import Hearts from "./Hearts";
 import Kitchen from "./Kitchen";
@@ -23,11 +27,23 @@ import { clearSave, demoSave, loadSave, newSave, nextDay, writeSave, type Mode, 
 import { speakLines, stopSpeech, type LineKey } from "@/game/speech";
 import type { Bond, Customer, Mood } from "@/game/types";
 
-type Phase = "start" | "order" | "pounding" | "celebrate" | "feedback" | "end";
+type Phase = "start" | "order" | "cooking" | "pounding" | "celebrate" | "feedback" | "end";
 type Bubble = { kind: "hidden" | "text" | "feedback"; main: string; sub?: string };
 
 
+const settings = (): Settings => ({
+  interactive: ENABLE_INTERACTIVE_COOKING,
+  rhythm: SHOW_RHYTHM && !matchMedia("(prefers-reduced-motion: reduce)").matches,
+});
+function newRound() {
+  return { ...initial, settings: settings(), runId: Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-") };
+}
+
 interface State {
+  score: Score;
+  settings: Settings;
+  runId: string;
+  completed: number;
   phase: Phase;
   mode: Mode;
   retry: boolean;
@@ -35,6 +51,7 @@ interface State {
   bonus?: boolean;
   reaction?: Reaction;
   gold?: boolean;
+  cookingResult?: CookingResult;
   grew?: boolean;
   save: Save;
   plan: string[];
@@ -67,6 +84,7 @@ function majorNote(bond: Bond, delta: number) {
 }
 
 const initial: State = {
+  score: EMPTY_SCORE, runId: "", completed: 0, settings: { interactive: ENABLE_INTERACTIVE_COOKING, rhythm: SHOW_RHYTHM },
   phase: "start", run: EMPTY_RUN, mode: "normal", retry: false, save: newSave(), plan: [], index: 0, turn: 0, money: 0, strikes: 0, perfect: 0, newlyKnown: [],
   visit: null, patience: PATIENCE_SEC, replays: 0, revealed: false, peeked: false, mood: "happy",
   build: { type: "pupla", chili: 2, peanut: true },
@@ -80,7 +98,7 @@ function freshVisit(s: State, index: number, roll: number): State {
     : visitOrder(c, before, s.save.day, roll, REGIONS[c.region].usual);
   const seen = recordVisit(before, visit);
   return {
-    ...s, phase: "order", gold: false, reaction: undefined, grew: false, retry: false, index, turn: s.turn + 1, visit, patience: PATIENCE_SEC, replays: 0,
+    ...s, phase: "order", cookingResult: undefined, gold: false, reaction: undefined, grew: false, retry: false, index, turn: s.turn + 1, visit, patience: PATIENCE_SEC, replays: 0,
     save: seen === before ? s.save : withBond(s.save, c.id, seen),
     revealed: false, peeked: false, mood: "calm", build: emptyBuild(MENUS[c.menu]), notebook: false,
     bubble: { kind: "hidden", main: visit.level === 3 ? "ลูกค้ารู้ใจเดินเข้ามา..." : "กำลังสั่ง... ตั้งใจฟัง" },
@@ -109,6 +127,7 @@ function sayVisit(c: Customer, v: Visit, onFailure: () => void, annoyed = false)
 
 export default function Game() {
   const [s, setS] = useState<State>(initial);
+  const [standings, setStandings] = useState<Settings | null>(null);
   const [pound] = useState(createPound);
   const bar = useRef<HTMLDivElement>(null);
   const [muted, setMuted] = useState(false);
@@ -152,7 +171,8 @@ export default function Game() {
           const { after, delta } = resolveVisit(bondOf(p.save, cid), p.visit, "walkout", false);
           const save = withBond(p.save, cid, after);
           return {
-            ...p, save, run: updateRun(p.run, "walkout", false, false), notebook: false, patience: 0, phase: "feedback", strikes: p.strikes + 1, mood: "angry",
+            ...p, save, score: scoreAttempt(p.score, { index: p.index, correct: false }),
+            run: updateRun(p.run, "walkout", false, false), notebook: false, patience: 0, phase: "feedback", strikes: p.strikes + 1, mood: "angry",
             bubble: { kind: "feedback", main: "รอนานเกินไป ลูกค้าเดินหนีแล้ว", sub: majorNote(after, delta) },
           };
         }
@@ -196,7 +216,7 @@ export default function Game() {
     pound.cancel();
     silence();
     stopSpeech();
-    setS(freshVisit({ ...initial, mode: "demo", save: demoSave(), plan: [...DEMO_PLAN], turn: s.turn }, 0, 1));
+    setS(freshVisit({ ...newRound(), mode: "demo", save: demoSave(), plan: [...DEMO_PLAN], turn: s.turn }, 0, 1));
   };
 
   const startBonus = () => {
@@ -224,7 +244,7 @@ export default function Game() {
   const begin = (save: Save) => {
     stopSpeech();
     const plan = planDay(save.cast, save.featured, save.unlocked, Math.random);
-    setS(freshVisit({ ...initial, save, plan, turn: s.turn }, 0, Math.random()));
+    setS(freshVisit({ ...newRound(), save, plan, turn: s.turn }, 0, Math.random()));
   };
   const resetAll = () => {
     clearSave();
@@ -261,13 +281,27 @@ export default function Game() {
     }
   };
 
-  const serve = () => {
+  const serve = (manual: boolean) => {
     if (!canAct || !s.visit) return;
     if (menu.options.some((o) => s.build[o.key] === null)) {
       setS((p) => ({ ...p, bubble: { ...p.bubble, sub: "เลือกเมนูก่อนเสิร์ฟ" } }));
       return;
     }
-    const hit = demo && SHOW_RHYTHM && inGold(bar.current);
+    if (manual) {
+      stopSpeech();
+      silence();
+      // Freeze both the build and tip clock at the same order boundary.
+      setS((p) => p.turn === s.turn && p.phase === "order"
+        ? { ...p, phase: "cooking", build: { ...s.build }, patience: s.patience } : p);
+      return;
+    }
+    settle();
+  };
+
+  const settle = (result?: CookingResult) => {
+    if (!s.visit || s.phase !== (result ? "cooking" : "order")) return;
+    const hit = demo && SHOW_RHYTHM && (ENABLE_INTERACTIVE_COOKING
+      ? !!result && onBeat(result) : inGold(bar.current));
     const helped = s.revealed || s.peeked;
     const r = grade(menu, s.build, s.visit.order, s.patience, helped);
     const attempt = s.bonus ? bonusOutcome(bond, r) : demo ? demoOutcome(s.index, bond, s.visit, r, helped) : null;
@@ -293,15 +327,20 @@ export default function Game() {
     if (retry && helped && r.kind === "perfect") {
       bubble.sub = "ลองเสิร์ฟเองโดยไม่เปิดสมุดหรือดูข้อความ เพื่อให้ลุงจำคุณได้";
     }
-    // Snapshot the result at tap time. Commit it once, after both strokes.
-    if (!pound.start(() => {
+    const finish = (cookingResult?: CookingResult) => {
       silence();
       if (!quiet.current) {
         const key = r.kind !== "perfect" ? "bad" : firstKnown ? "known" : "ok";
         speakLines(c, [{ key, text: region[key] }]);
       }
-      setS((p) => p.phase !== "pounding" || p.turn !== s.turn ? p : ({
-        ...p, run, reaction, gold, grew: delta > 0,
+      const completed = Date.now();
+      setS((p) => p.phase !== (result ? "cooking" : "pounding") || p.turn !== s.turn ? p : ({
+        ...p, cookingResult, run, reaction, gold, grew: delta > 0,
+        completed: !p.bonus && attempt?.finished ? completed : p.completed,
+        score: scoreAttempt(p.score, {
+          index: p.index, correct: r.kind === "perfect", retry, surprise: p.bonus,
+          firstMemory, twist: p.visit?.twist, gold: gold && p.settings.rhythm, cooking: cookingResult,
+        }),
         phase: attempt?.finished ? "celebrate" : "feedback", retry, bubble, mood,
         money: p.money + (attempt?.earn ?? r.earn),
         strikes: p.strikes + Number(!demo && major),
@@ -309,13 +348,21 @@ export default function Game() {
         newlyKnown: !demo && firstKnown ? [...p.newlyKnown, c.id] : p.newlyKnown,
         save: s.bonus ? p.save : withBond(p.save, c.id, after),
       }));
-    })) return;
+    };
+    if (result) return finish(result);
+    const start = performance.now();
+    if (!pound.start(() => finish(ENABLE_INTERACTIVE_COOKING ? {
+      mode: "auto", poundCount: 2, perfectPounds: 0, mixCompleted: false,
+      assistedMix: false, durationMs: Math.round(performance.now() - start),
+    } : undefined))) return;
     stopSpeech();
     silence();
     if (!muted) kitchenSound("pound", run.combo > s.run.combo ? run.combo : 0);
     setS((p) => p.turn === s.turn && p.phase === "order" ? { ...p, phase: "pounding" } : p);
   };
 
+  const ceiling = useMemo(() => maximumDemo(s.settings), [s.settings]);
+  const liveScore = demo ? normalize(s.score.raw, ceiling) : s.score.raw;
   const pct = (s.patience / PATIENCE_SEC) * 100;
   const barColor = pct > 50 ? "var(--pap)" : pct > 25 ? "var(--lamp)" : "var(--chili)";
   const won = s.money >= GOAL && s.strikes < MAX_STRIKES;
@@ -328,13 +375,13 @@ export default function Game() {
     <div className={demo ? "game demo" : "game"}>
       <header className="hud">
         {demo ? <>
-          <b>{s.bonus ? "จานพิเศษ" : `DEMO · ${served}/${s.plan.length}`}</b>
+          <b>{s.bonus ? "จานพิเศษ" : `DEMO · ${served}/${s.plan.length}`}<span className="live-score">{liveScore} คะแนน</span></b>
           <button className="book" onClick={startDemo}>เริ่มเดโมใหม่</button>
           <button className="book" onClick={exitDemo}>ออกจากเดโม</button>
         </> : <>
         <div className="title">ขอเหมือนเดิม</div>
         <div>วันที่ <b>{dayShown}</b></div>
-        <div>เงิน <b>฿{s.money}</b> / ฿{GOAL}</div>
+        <div>เงิน <b>฿{s.money}</b> / ฿{GOAL}<span className="live-score">{liveScore} คะแนน</span></div>
         <div>ลูกค้า <b>{served}/{s.plan.length || DAY_SIZE}</b></div>
         <div className="lives" aria-label={`พลาดหนักไปแล้ว ${s.strikes} จาก ${MAX_STRIKES}`}>
           {Array.from({ length: MAX_STRIKES }, (_, k) => <i key={k} className={k < s.strikes ? "off" : ""} />)}
@@ -351,11 +398,15 @@ export default function Game() {
         }}>{muted ? "เปิดเสียง" : "ปิดเสียง"}</button>
       </header>
 
+      {s.phase === "cooking" ? (
+        <CookingScene key={s.turn} build={s.build} rhythm={demo && SHOW_RHYTHM}
+          muted={muted} onFinish={settle} />
+      ) : <>
       <main className="scene" aria-live="polite">
         <div className="scenery"><River panorama /></div>
         <div className="awning" />
         <div className="bulbs">{Array.from({ length: 6 }, (_, i) => <span key={i} />)}</div>
-        <div key={s.turn} className={`who ${s.phase === "order" ? "chat" : ""} ${demo && s.index === 2 ? "greet" : ""}`}>
+        <div key={s.turn} className={`who ${s.cookingResult?.mode === "manual" ? "returned" : ""} ${s.phase === "order" ? "chat" : ""} ${demo && s.index === 2 ? "greet" : ""}`}>
           <div className="tag">{region.tag} · {c.name}</div>
           <Avatar reaction={s.reaction} id={c.id} look={c.look} mood={s.mood} />
           <div className="lvl"><span>{LEVEL_NAME[level]}</span><span key={s.phase} className={s.grew ? "pop" : ""}><Hearts points={bond.points} /></span></div>
@@ -370,6 +421,7 @@ export default function Game() {
             {s.bubble.kind === "feedback" && <span className="fb">{s.bubble.main}</span>}
 
             {s.bubble.sub && <div className="sub">{s.bubble.sub}</div>}
+            {demo && !s.bonus && s.retry && <div className="sub">คิวนี้ 0 คะแนน · ลองใหม่เพื่อผ่านเท่านั้น</div>}
           </div>
           {!demo && <div className="pat"><div style={{ width: `${pct}%`, background: barColor }} /></div>}
           {demo && s.phase === "feedback" ? (
@@ -386,10 +438,14 @@ export default function Game() {
         <Kitchen menu={menu} build={s.build} disabled={!canAct} onChange={setOpt} />
         <div className={`mortar${s.phase === "pounding" ? " pounding" : ""}${s.gold && s.run.streak >= 3 && !s.bonus ? " golden" : ""}`}>
           <Mortar build={s.build} />
-          {demo && SHOW_RHYTHM && <div className="beat"><Rhythm bar={bar} />{s.gold && <strong className="perfect-flash">PERFECT!</strong>}</div>}
-          <button className="serve" onClick={serve} disabled={!canAct}>{s.phase === "pounding" ? "ตำ…" : "เสิร์ฟ"}</button>
+          {ENABLE_INTERACTIVE_COOKING && !s.gold && (
+            <button className="auto-cook" onClick={() => serve(false)} disabled={!canAct}>ตำอัตโนมัติ</button>
+          )}
+          {demo && SHOW_RHYTHM && (!ENABLE_INTERACTIVE_COOKING || s.gold) && <div className={ENABLE_INTERACTIVE_COOKING ? "beat cooked" : "beat"}>{!ENABLE_INTERACTIVE_COOKING && <Rhythm bar={bar} />}{s.gold && <strong className="perfect-flash">PERFECT!</strong>}</div>}
+          <button className="serve" onClick={() => serve(ENABLE_INTERACTIVE_COOKING)} disabled={!canAct}>{s.phase === "pounding" ? "ตำ…" : ENABLE_INTERACTIVE_COOKING ? "เริ่มตำ!" : "เสิร์ฟ"}</button>
         </div>
       </section>
+      </>}
 
       {s.notebook && (
         <div className="over" onClick={() => setS((p) => ({ ...p, notebook: false }))}>
@@ -416,7 +472,8 @@ export default function Game() {
         </div>
       )}
 
-      {s.phase === "start" && !s.notebook && (
+      {standings && <Standings settings={standings} close={() => setStandings(null)} />}
+      {s.phase === "start" && !s.notebook && !standings && (
         <div className="over">
           <div className="card welcome">
             <div className="shop"><River /><div className="awning" />
@@ -426,11 +483,15 @@ export default function Game() {
             <p>ฟังลูกค้าสั่ง แล้วจำให้ได้ว่าใครกินอะไร</p>
             <button className="go" onClick={startDemo}>ทดลองเล่น 5 คิว</button>
             <button className="ghost" onClick={() => begin(s.save)}>{s.save.day > 1 ? "เล่นต่อ" : "เปิดร้านปกติ"} · วันที่ {s.save.day}</button>
+            <button className="ghost view-board" onClick={() => setStandings(settings())}>ดูอันดับบนเครื่องนี้</button>
             <details><summary>วิธีเล่น</summary>
+            <p>เดโมคิดคะแนนครั้งแรกของแต่ละคิวเท่านั้น ถ้าทำผิดหรือใช้ตัวช่วยจนต้องลองใหม่ คิวนั้นได้ 0 และเริ่มคอมโบคะแนนใหม่ ลองซ้ำเพื่อผ่านได้ แต่จะไม่ได้คะแนนเพิ่ม</p>
             <p>คุณคือแม่ค้าส้มตำ ลูกค้าจากทุกภาคพูดสั่งด้วยสำเนียงของตัวเอง ไม่มีรูปให้ดู ต้องฟังแล้วตำให้ถูก</p>
             <p>เสิร์ฟถูกเองสองครั้ง ลูกค้าจะสนิทขึ้น จาก<b>ลูกค้าใหม่</b>ที่สั่งเต็มประโยค เป็น<b>ขาประจำ</b>ที่พูดสั้นลง จนเป็น<b>ลูกค้ารู้ใจ</b>ที่เดินมาพูดแค่ &ldquo;ขอเหมือนเดิม&rdquo; คุณต้องจำเองว่าเขากินอะไร</p>
             <p className="small">วันละ {DAY_SIZE} คิว · เป้า ฿{GOAL} · พลาดหนักได้ {MAX_STRIKES} ครั้ง · ฟังซ้ำบ่อยลูกค้าหัวร้อน · ความคืบหน้าเก็บไว้ในเบราว์เซอร์นี้</p>
-              <p>แตะเมนู เพิ่มพริกทีละเม็ดและเลือกถั่ว แล้วกดเสิร์ฟครั้งเดียว ในเดโมลองกดตอนขีดแตะสีทองเพื่อรับคำชมพิเศษ คะแนนเท่าเดิม</p>
+            {ENABLE_INTERACTIVE_COOKING ? <p>เลือกเมนู พริก และถั่ว กดเริ่มตำ! แตะครก 3 ครั้ง แล้วลากช้อนเป็นวง หรือเลือกตำอัตโนมัติ ทำถูกและคลุกเองได้เพิ่ม 20 แต้ม</p> : <p>เลือกเมนู พริก และถั่ว แล้วกดเสิร์ฟครั้งเดียว</p>}
+            <p>ถูกครั้งแรก +100 จำได้เองครั้งแรก +100 รับมือคำสั่งเปลี่ยนสูตร +50 คอมโบตั้งแต่จานที่ 2 เพิ่มทีละ 10 สูงสุด 40 ต่อจาน จานพิเศษแยกจากคะแนนหลัก</p>
+            {SHOW_RHYTHM && <p>เมื่อมีแถบทองในเดโม {ENABLE_INTERACTIVE_COOKING ? "ตำตรงสีทองอย่างน้อย 2 ครั้ง" : "กดเสิร์ฟตรงสีทอง"} และทำถูกครั้งแรกได้เพิ่ม 30 แต้ม ทิปเท่าเดิม</p>}
             </details>
             {s.save.day > 1 && <button className="ghost" onClick={resetAll}>เริ่มร้านใหม่ตั้งแต่วันแรก</button>}
           </div>
@@ -438,27 +499,16 @@ export default function Game() {
       )}
 
       {demo && s.phase === "end" && (
-        <div className="over">
-          <div className="card demo-result">
-            <h1>{s.bubble.main}</h1>
-            <div className="stats results">
-              <div><b>{s.perfect}/{DEMO_PLAN.length}</b>คิวที่ผ่าน</div>
-              <div><b>×{s.run.best}</b>Best Combo</div>
-              <div><b>{s.run.perfects}</b>Perfect</div>
-            </div>
+        <Results score={s.score} settings={s.settings} completed={s.completed} runId={s.runId}
+          money={s.money} special={!!s.bonus} play={startDemo} bonus={startBonus} exit={exitDemo}>
             <div className="preview">
               <Avatar id={c.id} look={c.look} mood="happy" size={104} />
               <b>{c.name} · {region.tag}</b>
               <span>ลูกค้า{LEVEL_NAME[level]}</span>
               <Hearts points={bond.points} />
-              <span>จำเมนูได้เองโดยไม่ใช้ตัวช่วย</span>
+              <small>การ์ดตัวอย่าง · ยังไม่ได้ Mint NFT</small>
             </div>
-            <p className="small">การ์ดตัวอย่างสำหรับ DEMO เท่านั้น ยังไม่ได้ Mint NFT บน Blockchain</p>
-            {!s.bonus && <button className="go bonus" onClick={startBonus}>ลองอีกจาน ลุงมีอะไรจะบอก!</button>}
-            <button className="go" onClick={startDemo}>เล่นเดโมอีกครั้ง</button>
-            <button className="ghost" onClick={exitDemo}>กลับหน้าหลัก</button>
-          </div>
-        </div>
+        </Results>
       )}
 
       {!demo && s.phase === "end" && !s.notebook && (
@@ -470,6 +520,7 @@ export default function Game() {
               <div><b>{s.perfect}/{served}</b>เป๊ะ</div>
               <div><b>{knownCount}</b>ลูกค้ารู้ใจ</div>
             </div>
+            <DayScore day={dayShown} runId={s.runId} score={s.score} />
             <p className="small">Best Combo ×{s.run.best}</p>
             {s.newlyKnown.length > 0 ? (
               <>
