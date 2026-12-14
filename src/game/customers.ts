@@ -19,7 +19,7 @@ export const REGIONS: Record<RegionKey, RegionInfo> = {
 };
 
 export const CUSTOMERS: Customer[] = [
-  { id: "isan-somboon", name: "ลุงสมบัติ", region: "isan", menu: "somtum", lang: "th",
+  { id: "isan-somboon", name: "ลุงสมบัติ", region: "isan", menu: "somtum", lang: "th", voiced: true,
     usual: { type: "pupla", chili: 5, peanut: true },
     say: "เอาตำปูปลาแดกจานหนึ่งเด้อ เผ็ดห้าเม็ดเลย ใส่ถั่วนำเด้อ",
     regularLine: "ตำปูปลาแดกคือเก่าเด้อ",
