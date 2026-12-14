@@ -57,6 +57,28 @@ class Clip {
 }
 const clips: Clip[] = [];
 
+test("Somboon plays local MP3 for every line without browser speech synthesis", t => {
+  Object.assign(globalThis, { window: {}, Audio: Clip });
+  t.after(() => {
+    stopSpeech();
+    clips.length = 0;
+    Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "Audio");
+  });
+  const uncle = CUSTOMER_BY_ID["isan-somboon"];
+  let captions = 0;
+  for (const key of LINE_KEYS) {
+    const url = "/audio/isan-somboon-" + key + ".mp3";
+    assert.ok(existsSync("public" + url));
+    speakLines(uncle, [{key, text: uncle.say}], () => { captions++; });
+    const clip = clips.at(-1)!;
+    assert.equal(clip.url, url);
+    clip.onplaying!();
+    clip.onended!();
+  }
+  assert.equal(captions, 0);
+});
+
 test("replay, buffering, failed preface, stale callbacks and cancellation", t => {
   Object.assign(globalThis, { window: {}, Audio: Clip });
   t.after(() => {
