@@ -5,6 +5,17 @@ import type { Bond, ServeResult } from "./types";
 const lead = "isan-somboon";
 export const DEMO_PLAN = [lead, "south-man", lead, "north-kamkaew", lead] as const;
 
+/** Time stamp shown as each demo queue starts, so repeat visits read as days passing. */
+export interface Stamp { th: string; en: string }
+export const DEMO_STAMPS: readonly Stamp[] = [
+  { th: "เย็นวันจันทร์", en: "Monday evening" },
+  { th: "เย็นวันจันทร์", en: "Monday evening" },
+  { th: "สองวันต่อมา", en: "Two days later" },
+  { th: "เย็นเดียวกัน", en: "Same evening" },
+  { th: "หนึ่งสัปดาห์ต่อมา", en: "One week later" },
+];
+export const BONUS_STAMP: Stamp = { th: "อีกเย็นหนึ่ง", en: "Another evening" };
+
 export function demoVisit(index: number, bond: Bond) {
   const customer = CUSTOMER_BY_ID[DEMO_PLAN[index]];
   return visitOrder(customer, bond, 1, 1, REGIONS[customer.region].usual);

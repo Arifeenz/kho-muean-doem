@@ -378,3 +378,29 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 }
 .combo svg {height:.9em;width:.54em;margin-left:3px;vertical-align:-.05em}
 .combo-digits {position:absolute;clip-path:inset(50%)}
+
+/* Pitch opening (IntroOverlay) */
+.intro{position:fixed;inset:0;z-index:8;display:grid;grid-template-rows:1fr auto;place-items:center;padding:24px 16px 56px;cursor:pointer;
+  background:linear-gradient(#f3a15f 0%,#c86a4f 45%,#3b2a3f 100%);animation:introIn .5s ease-out}
+.intro::after{content:"";position:absolute;left:0;right:0;bottom:0;height:52px;background:#0c0c10}
+.intro-skip{position:absolute;top:14px;right:14px;z-index:2;background:#0008;color:#fff;border:1px solid #fff6;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+.intro-guest{position:relative;align-self:end;opacity:0;transform:translateY(18px);transition:opacity .5s,transform .5s}
+.intro-guest.in{opacity:1;transform:none}
+.intro-q{position:absolute;top:-34px;left:50%;transform:translateX(-50%);font-size:46px;font-weight:800;color:#fff3c4;text-shadow:3px 3px #402737;animation:introPop .35s steps(3)}
+.intro-line{z-index:1;display:grid;gap:4px;text-align:center;color:#fff8e6;margin-top:18px;max-width:30em;animation:introIn .4s ease-out}
+.intro-line b{font-size:clamp(20px,4.5vw,30px);text-shadow:2px 2px #0006}
+.intro-line.said b{background:#fff8e6;color:#402737;padding:6px 16px;border-radius:14px;text-shadow:none}
+.intro-line small{font-size:14px;opacity:.85}
+@keyframes introIn{from{opacity:0}to{opacity:1}}
+
+/* Demo time stamp, top-left of the scene for each queue */
+.stamp{position:absolute;top:12px;left:12px;z-index:3;display:grid;background:#fff8e6;color:#402737;border:2px solid #402737;border-radius:10px;padding:4px 10px;
+  transform:rotate(-3deg);box-shadow:3px 3px #40273755;pointer-events:none;animation:stamp 2.4s ease-out forwards}
+.stamp small{font-size:11px;opacity:.75}
+@keyframes stamp{0%{opacity:0;transform:rotate(-3deg) scale(1.4)}12%{opacity:1;transform:rotate(-3deg) scale(1)}80%{opacity:1}100%{opacity:0}}
+
+.en-sub{display:block;font-size:.78em;opacity:.75;font-style:italic;margin-top:2px}
+.preview .memory{display:grid;gap:2px;text-align:center;border-top:1px dashed #d5b574;padding-top:6px;margin-top:2px;font-size:.9em}
+.preview .memory em{font-size:.8em;opacity:.7}
+.preview .souvenir{font-size:.8em;opacity:.8}
+@keyframes introPop{from{transform:translateX(-50%) scale(.2)}to{transform:translateX(-50%) scale(1)}}

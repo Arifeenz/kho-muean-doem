@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CUSTOMER_BY_ID, REGIONS } from "./customers";
-import { DEMO_PLAN, demoOutcome, demoVisit } from "./demo";
+import { DEMO_PLAN, DEMO_STAMPS, demoOutcome, demoVisit } from "./demo";
 import { MENUS } from "./menus";
 import { EMPTY_BOND, grade } from "./rules";
 import { demoSave, newSave, writeSave } from "./save";
@@ -92,4 +92,18 @@ test("exiting a completed demo cannot persist a claim or change normal progress"
   s.bonds[lead.id] = outcome.after;
   writeSave(s, "demo");
   assert.deepEqual(writes, [JSON.stringify(normal)]);
+});
+
+test("every demo queue has a Thai and English time stamp", () => {
+  assert.equal(DEMO_STAMPS.length, DEMO_PLAN.length);
+  for (const st of DEMO_STAMPS) assert.ok(st.th && st.en);
+});
+
+test("story text on cards never reveals a customer's usual order", () => {
+  for (const id of new Set(DEMO_PLAN)) {
+    const c = CUSTOMER_BY_ID[id];
+    assert.ok(c.story && c.en?.usual, `${id} needs story and subtitles`);
+    const text = Object.values(c.story).join(" ");
+    assert.ok(!/เม็ด|ถั่ว|chili|peanut/i.test(text), `${id} story leaks the order`);
+  }
 });

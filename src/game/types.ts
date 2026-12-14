@@ -43,6 +43,19 @@ export interface Customer {
   rate: number;
   pitch: number;
   look: Look;
+  /** Optional backstory for the memory card. Never put `usual` here: card text is public. */
+  story?: CustomerStory;
+  /** Optional English subtitles, keyed like the recorded lines. */
+  en?: Partial<Record<LineKey, string>>;
+}
+
+export interface CustomerStory {
+  job: string;
+  cardTitle: string;
+  memory: string;
+  souvenir: string;
+  enTitle: string;
+  enMemory: string;
 }
 
 export interface RegionInfo {
