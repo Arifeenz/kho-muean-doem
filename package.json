@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/game/rules.test.ts src/game/save.test.ts src/game/demo.test.ts src/game/pound.test.ts src/game/feedback.test.ts src/game/cooking.test.ts src/game/performance.test.ts",
+    "test": "tsx --test src/game/rules.test.ts src/game/save.test.ts src/game/demo.test.ts src/game/pound.test.ts src/game/feedback.test.ts src/game/cooking.test.ts src/game/performance.test.ts src/game/speech.test.ts",
     "voice-script": "tsx scripts/voice-script.ts"
   },
   "dependencies": {

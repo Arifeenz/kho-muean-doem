@@ -21,6 +21,8 @@ export interface Menu {
 /** Customer look: [skin, hair, shirt, hatStyle 0-4] */
 export type Look = [string, string, string, number];
 
+export type LineKey = "say" | "regular" | "twist" | "usual" | "ok" | "known" | "bad" | "annoy";
+
 export interface Customer {
   id: string;
   name: string;
@@ -36,8 +38,8 @@ export interface Customer {
   regularLine: string;
   /** Sometimes (level 2-3): "the usual, but ..." */
   twist: { text: string; change: Order };
-  /** true when every line has a recorded file /audio/<id>-<line>.mp3 (see docs/VOICE_SCRIPT.md) */
-  voiced?: boolean;
+  /** true for a complete set or an allowlist of verified recordings. */
+  voiced?: boolean | readonly LineKey[];
   rate: number;
   pitch: number;
   look: Look;

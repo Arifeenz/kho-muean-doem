@@ -24,7 +24,7 @@ import {
   replayPenalty, resolveVisit, visitOrder, type Visit,
 } from "@/game/rules";
 import { clearSave, demoSave, loadSave, newSave, nextDay, writeSave, type Mode, type Save } from "@/game/save";
-import { speakLines, stopSpeech, type LineKey } from "@/game/speech";
+import { clearPreload, preloadOrders, speakLines, speechLoading, stopSpeech, type LineKey } from "@/game/speech";
 import type { Bond, Customer, Mood } from "@/game/types";
 
 type Phase = "start" | "order" | "cooking" | "pounding" | "celebrate" | "feedback" | "end";
@@ -143,7 +143,7 @@ export default function Game() {
     const saved = loadSave();
     if (saved) setS((p) => ({ ...p, save: saved }));
     window.speechSynthesis?.getVoices();
-    return () => { stopSpeech(); disposeAudio(); pound.cancel(); };
+    return () => { stopSpeech(); clearPreload(); disposeAudio(); pound.cancel(); };
   }, [pound]);
 
   useEffect(() => {
@@ -163,6 +163,8 @@ export default function Game() {
   useEffect(() => {
     if (demo || s.phase !== "order") return;
     const id = setInterval(() => {
+      // Pause only while the current source buffers, not while it speaks.
+      if (speechLoading()) return;
       setS((p) => {
         if (p.phase !== "order" || !p.visit) return p;
         const patience = Math.max(0, p.patience - 0.1);
@@ -216,6 +218,7 @@ export default function Game() {
     pound.cancel();
     silence();
     stopSpeech();
+    if (!quiet.current) preloadOrders(DEMO_PLAN.map(id => CUSTOMER_BY_ID[id]));
     setS(freshVisit({ ...newRound(), mode: "demo", save: demoSave(), plan: [...DEMO_PLAN], turn: s.turn }, 0, 1));
   };
 
@@ -230,6 +233,7 @@ export default function Game() {
     pound.cancel();
     silence();
     stopSpeech();
+    clearPreload();
     setS({ ...initial, save: loadSave() ?? newSave(), turn: s.turn + 1 });
   };
 
