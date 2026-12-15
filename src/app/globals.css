@@ -451,3 +451,50 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .pairing img{border-radius:6px;image-rendering:pixelated}
 .pairing div{display:grid;gap:6px;flex:1;min-width:160px}
 .pairing a.go{text-align:center;text-decoration:none;padding:8px 10px}
+
+/* Welcome: the two main buttons need room, and story mode keeps its own colour. */
+.welcome .go+.go{margin-top:10px}
+.card .go.story-go{background:#d9822b;box-shadow:0 4px #8f4f14}
+
+/* Phones: full-bleed riverside stall, same look as the desktop layout. */
+@media (max-width:699px){
+  .game{--pad:12px;padding-inline:0}
+  .game .hud{background:#132f28;padding:6px var(--pad);gap:4px 8px;row-gap:6px}
+  .game .hud .book{font-size:12.5px;min-height:36px;padding-inline:6px;flex:1 1 auto}
+  .game .scene,.game:not(.demo) .scene{
+    border-radius:0;min-height:0;
+    padding:clamp(44px,7dvh,60px) var(--pad) 0;
+    grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:0 10px;
+    background:linear-gradient(#846a92,#ff9970 38%,#ffda96 60%,#447679 61%);
+  }
+  .game:not(.demo) .scene .river,.game .scene .river{display:block;background:transparent}
+  .game .awning{height:clamp(26px,4.5dvh,40px);box-shadow:0 4px #71363455}
+  .game .bulbs{top:clamp(30px,5.5dvh,46px)}
+  .game .bulbs span{width:9px;height:12px;background:#ffcf66;border:2px solid #b65634;border-radius:36%;box-shadow:0 0 14px #ffe4a4}
+  .game .who>svg,.demo .who>svg{width:100%;max-width:none}
+  .game .tag{width:100%;max-width:none;border-radius:8px 8px 0 0;margin:0;background:#ffda74;color:#402737;padding:2px 6px}
+  .game .lvl{width:100%;margin:0;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:.4em;background:#392735;color:#fff5df;border-radius:0 0 8px 8px;padding:1px 4px}
+  .game .talk{align-self:center;margin:0 0 10px}
+  .game .bubble{box-shadow:0 4px #67333c55;padding:10px 12px}
+  .game .bubble .hid{color:#6e5743}
+  .game .acts{gap:6px}
+  .game .acts button{background:#193e35;box-shadow:0 3px #123125;font-size:14px}
+  .game .acts button:disabled{opacity:1;color:#d6d6c3;background:#495750}
+  .game .counter{margin-inline:calc(-1 * var(--pad))}
+  .game .kitchen{
+    grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:center;
+    padding:10px var(--pad) max(12px,env(safe-area-inset-bottom));
+    border-top:5px solid #ffbd78;box-shadow:inset 0 5px #6f342c;
+    background:repeating-linear-gradient(0deg,#74382a 0 3px,transparent 3px 7dvh),linear-gradient(95deg,#9c5035,#bf7145 47%,#90452e);
+  }
+  .game .kitchen>div:first-child{display:grid;gap:6px}
+  .game .row{margin:0;gap:5px;padding:6px;background:#563024ed;border:2px solid #562a23;border-radius:10px;box-shadow:0 3px #47241d,inset 0 2px #c37a4e}
+  .game .lbl{width:100%;color:#ffdda2;font-size:13px;line-height:1.2}
+  .game .opt{flex:1;white-space:normal;line-height:1.15;padding-inline:3px;font-size:14px}
+  .game .opt:not([aria-pressed=true]),.game .step{background:#fff1cf;color:#4a291d;border-color:#e1ab68;box-shadow:0 3px #b17342}
+  .game .chilis{flex:1;justify-content:center;min-width:0}
+  .game .mortar svg,.demo .mortar svg{width:100%;max-width:100px;filter:drop-shadow(0 3px #49231999)}
+  .game .rhythm{background:#44291f}
+  .game .mortar .serve{font-size:18px;background:#bb3023;box-shadow:0 4px #731f19;border:2px solid #f77a44}
+}
+@media (max-width:420px){.welcome .go{font-size:17px}}
