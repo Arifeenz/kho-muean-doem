@@ -436,3 +436,12 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .shelf-card .go{padding:3px 6px;font-size:.95em;min-height:0}
 .shelf-card .tag{font-size:.9em;opacity:.8}
 .chain-note{opacity:.7}
+
+/* Story mode */
+.story-go{background:#d9822b}
+.mom-page{display:grid;gap:4px;margin:8px 0;padding:10px 12px;border-radius:10px;background:#fbf3dc;border:1px solid #d5b574;text-align:left;transform:rotate(-.4deg)}
+.mom-page ul{margin:4px 0 0;padding-left:1.2em}
+.story-end .call,.story-ending .call{background:#fff8e6;border-left:4px solid #d9822b;padding:10px 12px;border-radius:8px;text-align:left;line-height:1.6}
+.story-ending{display:grid;justify-items:center;gap:6px;text-align:center}
+.story-ending .call{text-align:center;border-left:0;border:2px solid #d9822b}
+.story-ending .sign{font-size:1.3em;font-weight:800;background:#fff8e6;color:#b8281c;padding:10px 18px 6px;border-radius:8px;border:3px solid #b8281c;border-top:10px solid transparent;border-image:repeating-linear-gradient(90deg,var(--chili) 0 14px,#fff1d6 14px 28px) 10 3 3 3}

@@ -3,7 +3,7 @@ import { DEMO_PLAN } from "./demo";
 import { chooseFeatured, LEVEL_AT, START_CAST, UNLOCK_PER_DAY } from "./rules";
 import type { Bond } from "./types";
 
-export type Mode = "normal" | "demo";
+export type Mode = "normal" | "demo" | "story";
 
 export interface Save {
   v: 2;
@@ -85,7 +85,7 @@ export function loadSave(): Save | null {
 }
 
 export function writeSave(s: Save, mode: Mode) {
-  if (mode === "demo") return;
+  if (mode !== "normal") return;
   try {
     localStorage.setItem(KEY, JSON.stringify(s));
   } catch {

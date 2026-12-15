@@ -31,7 +31,7 @@ const SCRIPTS: Record<IntroVariant, { beats: Beat[]; total: number }> = {
     total: 15500,
     beats: [
       { at: 0, show: "pier", th: "ท่าน้ำกำปง · เย็นวันจันทร์", en: "Kampong Pier · Monday evening" },
-      { at: 2500, show: "mom", th: "แม่ตำส้มตำริมน้ำมา 30 ปี จนข้อมือเจ็บ\nเราลาออกจากงานในเมือง กลับมารับร้านต่อ", en: "Mom ran this riverside stall for 30 years until her wrist gave out. You quit your city job to take over." },
+      { at: 2500, show: "mom", th: "แม่ตำส้มตำริมน้ำมา 30 ปี จนข้อมือเจ็บต้องเข้าโรงพยาบาล\nเราลาออกจากงานในเมือง กลับมารับร้านต่อ", en: "Mom ran this riverside stall for 30 years until her wrist put her in hospital. You quit your city job to take over." },
       { at: 6000, show: "note", th: MOM_NOTE, en: MOM_NOTE_EN },
       { at: 10000, show: "guest", speak: true, th: "เอาคือเก่าเด้อ", en: "\"The usual, please.\"" },
       { at: 12500, show: "puzzled", th: "…\"คือเก่า\" คืออะไร? เรายังไม่รู้จักลุงเลย", en: "…\"the usual\"? You've never met him." },
