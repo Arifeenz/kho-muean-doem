@@ -22,8 +22,11 @@ async function main() {
   console.log(`URI       ${uri}`);
   if (balance === 0n) throw new Error("Deployer has no KUB for gas");
 
+  // KUB Mainnet has no EIP-1559: send a legacy (type 0) tx with gasPrice read from the chain.
+  const { gasPrice } = await ethers.provider.getFeeData();
+  console.log(`Gas price ${ethers.formatUnits(gasPrice ?? 0n, "gwei")} gwei (legacy tx)`);
   const C = await ethers.getContractFactory("KhoMueanDoemMemories");
-  const c = await C.deploy(uri, signer, owner);
+  const c = await C.deploy(uri, signer, owner, { type: 0, gasPrice });
   const tx = c.deploymentTransaction();
   console.log(`Deploy tx ${tx.hash} … waiting`);
   await c.waitForDeployment();
@@ -33,6 +36,7 @@ async function main() {
   console.log(`Contract address: ${address}`);
   console.log(`Deploy tx hash:   ${tx.hash}`);
   if (base) console.log(`Explorer:         ${base}/address/${address}\n                  ${base}/tx/${tx.hash}`);
+  console.log(`\nVerify:  npx hardhat verify --network ${network.name} ${address} "${uri}" ${signer} ${owner}`);
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; });

@@ -58,6 +58,16 @@ describe("KhoMueanDoemMemories", () => {
     expect(await c.balanceOf(player.address, 2)).to.equal(1n);
   });
 
+  it("mints to a contract wallet that has no ERC-1155 receiver hook (KUB Wallet smart accounts)", async () => {
+    const { c, sign } = await deploy();
+    const Acct = await ethers.getContractFactory("BareAccount");
+    const acct = await Acct.deploy();
+    const addr = await acct.getAddress();
+    const sig = await sign({ address: addr }, 1);
+    await acct.call(await c.getAddress(), c.interface.encodeFunctionData("claim", [1, sig]));
+    expect(await c.balanceOf(addr, 1)).to.equal(1n);
+  });
+
   it("only the owner can change signer and URI", async () => {
     const { c, owner, player } = await deploy();
     await expect(c.connect(player).setSigner(player.address)).to.be.revertedWithCustomError(c, "OwnableUnauthorizedAccount");

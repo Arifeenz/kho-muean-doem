@@ -14,7 +14,10 @@ Contract ERC-1155 แบบโอนไม่ได้ (soulbound) การ์�
 - ข้อความที่เซิร์ฟเวอร์เซ็น: `personal_sign(claimHash(player, tokenId))` โดย `claimHash = keccak256(abi.encodePacked(contract, chainId, player, tokenId))`
 - ถ้า `signer == address(0)` จะ claim ได้โดยไม่ต้องมีลายเซ็น (โหมดสำรอง ไม่มีระบบกันโกง)
 - Metadata: `https://kho-muean-doem.vercel.app/nft/{id}.json` (ไฟล์อยู่ใน `public/nft/` ของเกม)
-- Compile ด้วย Solidity 0.8.24, EVM `paris`, OpenZeppelin 5.0.2 (ล็อกเวอร์ชันไว้ เพราะเวอร์ชันใหม่กว่าต้องใช้ EVM Cancun)
+- Compile ด้วย Solidity 0.8.24, **EVM `istanbul`**, OpenZeppelin **5.0.2** (ล็อกเวอร์ชันไว้) ตามที่ Builder Hub กำหนด เพราะ KUB Mainnet ไม่รับ PUSH0 / MCOPY / TSTORE / BASEFEE แต่ testnet รับ deploy บน testnet ผ่านจึงไม่ได้แปลว่า Mainnet จะผ่าน
+- KUB Mainnet **ไม่มี EIP-1559** สคริปต์ deploy และเกมส่ง **legacy transaction (type 0)** โดยอ่าน `gasPrice` จาก chain ทุกครั้ง ไม่ hard-code
+- Mint ผ่าน `_update` โดยไม่เรียก `onERC1155Received` เพราะผู้เล่น KUB Wallet เป็น smart account ที่อาจไม่มี hook นี้ (มีเทสครอบไว้)
+- ไม่มีการเช็ก `tx.origin` (smart account จะโดนบล็อก) และผู้เล่นไม่ต้องเซ็นข้อความใด ๆ มีแค่เซิร์ฟเวอร์เกมที่เซ็น
 
 ## Deploy (สำหรับ Man)
 
@@ -23,7 +26,7 @@ Contract ERC-1155 แบบโอนไม่ได้ (soulbound) การ์�
 ```bash
 cd onchain
 npm install
-npm test                 # ต้องขึ้น 7 passing
+npm test                 # ต้องขึ้น 8 passing
 npm run signer           # สร้าง signer wallet ใหม่ของเซิร์ฟเวอร์เกม
 ```
 
@@ -49,19 +52,20 @@ npm run deploy:kub       # KUB Mainnet (chainId 96)
 
 ### Verify source บน KUB Scan
 
+สคริปต์ deploy จะพิมพ์คำสั่ง verify ให้ครบทุก argument แล้ว ก๊อปไปรันได้เลย:
+
 ```bash
-npm run flatten          # ได้ไฟล์ KhoMueanDoemMemories.flat.sol
+npx hardhat verify --network kub <CONTRACT_ADDRESS> "https://kho-muean-doem.vercel.app/nft/{id}.json" <SIGNER_ADDRESS> <OWNER_ADDRESS>
 ```
 
-เปิด `https://kubscan.com/address/<contract>` → Verify & Publish → Solidity (single file) → compiler `0.8.24` · EVM `paris` · optimizer เปิด 200 runs → วางเนื้อหาไฟล์ flat (ลบบรรทัด SPDX ที่ซ้ำออกให้เหลืออันเดียวถ้าฟอร์มฟ้อง)
-Constructor arguments: `uri_`, `signer_`, `owner_` ตามที่ deploy
+ใช้ `customChains` ของ KubScan ใน `hardhat.config.js` แล้ว (apiKey เป็น `no-api-key`)
 
 ### ทางเลือก: deploy ด้วย Remix
 
 1. เปิด https://remix.ethereum.org แล้วสร้างไฟล์ `KhoMueanDoemMemories.sol` วางโค้ดจาก `contracts/`
-2. Solidity compiler: `0.8.24` · Advanced → EVM `paris` · เปิด optimizer 200
+2. Solidity compiler: `0.8.24` · Advanced → EVM **`istanbul`** · เปิด optimizer 200
 3. แก้ import ให้ชี้เวอร์ชันที่ล็อกไว้ เช่น `@openzeppelin/contracts@5.0.2/token/ERC1155/ERC1155.sol`
-4. Deploy → Environment `Injected Provider - MetaMask` (เลือก KUB Mainnet chainId 96)
+4. Deploy → Environment `Injected Provider - MetaMask` (เลือก KUB Mainnet chainId 96) และตั้ง gas แบบ legacy ใน MetaMask ถ้ามันถาม
 5. Constructor: `uri_` = `https://kho-muean-doem.vercel.app/nft/{id}.json`, `signer_` = signer address, `owner_` = address ของ Man
 
 ## ข้อมูลเครือข่าย

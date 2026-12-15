@@ -7,11 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/game/rules.test.ts src/game/save.test.ts src/game/demo.test.ts src/game/pound.test.ts src/game/feedback.test.ts src/game/cooking.test.ts src/game/performance.test.ts src/game/speech.test.ts",
+    "test": "tsx --test src/game/rules.test.ts src/game/save.test.ts src/game/demo.test.ts src/game/pound.test.ts src/game/feedback.test.ts src/game/cooking.test.ts src/game/performance.test.ts src/game/speech.test.ts src/game/story.test.ts",
     "voice-script": "tsx scripts/voice-script.ts"
   },
   "dependencies": {
+    "@walletconnect/ethereum-provider": "^2.26.2",
     "next": "15.5.29",
+    "qrcode": "^1.5.4",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "viem": "^2.58.13"
@@ -19,6 +21,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

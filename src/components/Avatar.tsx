@@ -11,7 +11,7 @@ const MOUTH: Record<Mood, string> = {
 };
 
 export default function Avatar({ id, look, mood, size, reaction }: { reaction?: Reaction; id?: string; look: Look; mood: Mood; size?: number }) {
-  if (id && ["isan-somboon", "south-man", "north-kamkaew"].includes(id)) {
+  if (id && ["isan-somboon", "south-man", "north-kamkaew", "mom"].includes(id)) {
     return <Regular reaction={reaction} id={id} mood={mood} size={size} />;
   }
   const [skin, hair, shirt, hat] = look;

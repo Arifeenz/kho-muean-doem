@@ -19,6 +19,7 @@ import { BONUS_STAMP, bonusOutcome, bonusVisit, DEMO_PLAN, DEMO_STAMPS, demoOutc
 import IntroOverlay, { type IntroVariant } from "./IntroOverlay";
 import MemoryShelf from "./MemoryShelf";
 import { CARD_OF, MEMORY_CONTRACT } from "@/game/memory";
+import { customerOf, HINTS, loadStory, MOM, newStory, STORY_CAST, STORY_DAYS_TOTAL, storyDay, storyOutcome, storyVisit, writeStory, clearStory } from "@/game/story";
 import { CUSTOMER_BY_ID, REGIONS } from "@/game/customers";
 import { MENUS, emptyBuild, type Build } from "@/game/menus";
 import {
@@ -73,6 +74,7 @@ interface State {
   build: Build;
   bubble: Bubble;
   notebook: boolean;
+  hints: number[];
 }
 
 const bondOf = (save: Save, id: string) => save.bonds[id] ?? EMPTY_BOND;
@@ -91,13 +93,14 @@ const initial: State = {
   phase: "start", run: EMPTY_RUN, mode: "normal", retry: false, save: newSave(), plan: [], index: 0, turn: 0, money: 0, strikes: 0, perfect: 0, newlyKnown: [],
   visit: null, patience: PATIENCE_SEC, replays: 0, revealed: false, peeked: false, mood: "happy",
   build: { type: "pupla", chili: 2, peanut: true },
-  bubble: { kind: "hidden", main: "กดเปิดร้าน แล้วลูกค้าจะเริ่มสั่ง" }, notebook: false,
+  bubble: { kind: "hidden", main: "กดเปิดร้าน แล้วลูกค้าจะเริ่มสั่ง" }, notebook: false, hints: [],
 };
 
 function freshVisit(s: State, index: number, roll: number): State {
-  const c = CUSTOMER_BY_ID[s.plan[index]];
+  const c = customerOf(s.plan[index])!;
   const before = bondOf(s.save, c.id);
   const visit = s.bonus ? bonusVisit() : s.mode === "demo" ? demoVisit(index, before)
+    : s.mode === "story" ? storyVisit(s.save.day, index, before, c)
     : visitOrder(c, before, s.save.day, roll, REGIONS[c.region].usual);
   const seen = recordVisit(before, visit);
   return {
@@ -111,7 +114,9 @@ function freshVisit(s: State, index: number, roll: number): State {
 function advance(s: State, roll: number): State {
   const i = s.index + 1;
   if (i >= s.plan.length || s.strikes >= MAX_STRIKES) {
-    return { ...s, phase: "end", notebook: false, save: nextDay(s.save, s.money, roll) };
+    const next = nextDay(s.save, s.money, roll);
+    return { ...s, phase: "end", notebook: false,
+      save: s.mode === "story" ? { ...next, cast: [...STORY_CAST], unlocked: null } : next };
   }
   return freshVisit(s, i, roll);
 }
@@ -137,7 +142,8 @@ export default function Game() {
   const [intro, setIntro] = useState<{ variant: IntroVariant; then: () => void } | null>(null);
   const quiet = useRef(false);
   const demo = s.mode === "demo";
-  const c = CUSTOMER_BY_ID[s.plan[s.index]] ?? CUSTOMER_BY_ID["isan-somboon"];
+  const c = customerOf(s.plan[s.index]) ?? CUSTOMER_BY_ID["isan-somboon"];
+  const story = s.mode === "story";
   const region = REGIONS[c.region];
   const menu = MENUS[c.menu];
   const bond = bondOf(s.save, c.id);
@@ -160,8 +166,10 @@ export default function Game() {
 
   // Persist progress whenever it changes.
   useEffect(() => {
-    if (s.phase !== "start") writeSave(s.save, s.mode);
-  }, [s.save, s.phase, s.mode]);
+    if (s.phase === "start") return;
+    if (s.mode === "story") writeStory({ save: s.save, hints: s.hints });
+    else writeSave(s.save, s.mode);
+  }, [s.save, s.phase, s.mode, s.hints]);
 
   // Patience timer.
   useEffect(() => {
@@ -211,7 +219,7 @@ export default function Game() {
     const t = setTimeout(() => {
       stopSpeech();
       const roll = Math.random();
-      setS((p) => p.phase === "feedback" && p.turn === s.turn ? advance(p, roll) : p);
+      setS((p) => p.phase !== "feedback" || p.turn !== s.turn ? p : p.retry ? freshVisit(p, p.index, roll) : advance(p, roll));
     }, 2800);
     return () => clearTimeout(t);
   }, [s.phase, s.turn, demo]);
@@ -253,6 +261,26 @@ export default function Game() {
     stopSpeech();
     const plan = planDay(save.cast, save.featured, save.unlocked, Math.random);
     setS(freshVisit({ ...newRound(), save, plan, turn: s.turn }, 0, Math.random()));
+  };
+  const beginStory = (prog: { save: Save; hints: number[] }) => {
+    const d = storyDay(prog.save.day);
+    if (!d) return;
+    stopSpeech();
+    setS(freshVisit({ ...newRound(), mode: "story", save: prog.save, hints: prog.hints, plan: [...d.plan], turn: s.turn }, 0, 1));
+  };
+  const startStory = () => {
+    const saved = loadStory();
+    if (saved && saved.save.day > 1 && saved.save.day <= STORY_DAYS_TOTAL) beginStory(saved);
+    else setIntro({ variant: "story", then: () => beginStory(newStory()) });
+  };
+  const restartStory = () => {
+    clearStory();
+    setS({ ...initial, save: loadSave() ?? newSave(), turn: s.turn + 1 });
+    setIntro({ variant: "story", then: () => beginStory(newStory()) });
+  };
+  const toTitle = () => {
+    stopSpeech();
+    setS({ ...initial, save: loadSave() ?? newSave(), turn: s.turn + 1 });
   };
   const resetAll = () => {
     clearSave();
@@ -312,7 +340,10 @@ export default function Game() {
       ? !!result && onBeat(result) : inGold(bar.current));
     const helped = s.revealed || s.peeked;
     const r = grade(menu, s.build, s.visit.order, s.patience, helped);
-    const attempt = s.bonus ? bonusOutcome(bond, r) : demo ? demoOutcome(s.index, bond, s.visit, r, helped) : null;
+    const storyRes = story && !s.bonus ? storyOutcome(s.save.day, s.index, bond, s.visit, r, helped) : null;
+    const attempt = s.bonus ? bonusOutcome(bond, r) : demo ? demoOutcome(s.index, bond, s.visit, r, helped) : storyRes;
+    const storyNote = storyRes?.note;
+    const storyHint = storyRes?.hint;
     const { after, delta, major, firstKnown, firstMemory } = attempt ?? resolveVisit(bond, s.visit, r, helped);
     const retry = attempt?.retry ?? false;
     const run = s.bonus ? s.run : updateRun(s.run, r.kind, retry, hit);
@@ -331,6 +362,10 @@ export default function Game() {
       const pay = demo ? "ลองอีกครั้งได้" : r.kind === "minor" ? `ได้ ฿${r.earn}` : "ไม่จ่าย";
       bubble = { kind: "feedback", main: region.bad, sub: [`ที่สั่งจริง: ${r.notes.join(", ")} · ${pay}`, demo ? "" : bondNote].filter(Boolean).join(" · ") };
       mood = r.kind === "minor" ? "annoy" : "angry";
+    }
+    if (storyNote) bubble.sub = storyNote;
+    if (storyHint !== undefined) {
+      bubble = { kind: "feedback", main: HINTS[storyHint].line, sub: `จดลงสมุดของแม่: ${HINTS[storyHint].note}` };
     }
     if (retry && helped && r.kind === "perfect") {
       bubble.sub = "ลองเสิร์ฟเองโดยไม่เปิดสมุดหรือดูข้อความ เพื่อให้ลุงจำคุณได้";
@@ -351,7 +386,8 @@ export default function Game() {
         }),
         phase: attempt?.finished ? "celebrate" : "feedback", retry, bubble, mood,
         money: p.money + (attempt?.earn ?? r.earn),
-        strikes: p.strikes + Number(!demo && major),
+        strikes: p.strikes + Number(!demo && !story && major),
+        hints: storyHint !== undefined && !p.hints.includes(storyHint) ? [...p.hints, storyHint] : p.hints,
         perfect: p.perfect + Number(!s.bonus && !retry && r.kind === "perfect"),
         newlyKnown: !demo && firstKnown ? [...p.newlyKnown, c.id] : p.newlyKnown,
         save: s.bonus ? p.save : withBond(p.save, c.id, after),
@@ -482,6 +518,13 @@ export default function Game() {
                 );
               })}
             </ul>
+            {story && (
+              <div className="mom-page">
+                <b>หน้าสุดท้าย · {MOM.name}</b>
+                <span className="small">แม่ไม่เคยจดว่าตัวเองกินอะไร ลูกค้าแต่ละคนรู้กันคนละนิด</span>
+                <ul>{HINTS.map((h, i) => <li key={i}>{s.hints.includes(i) ? h.note : "…ยังไม่มีใครเล่า"}</li>)}</ul>
+              </div>
+            )}
             <MemoryShelf eligible={earnedCards} />
             <button className="go" onClick={() => setS((p) => ({ ...p, notebook: false }))}>ปิดสมุด</button>
           </div>
@@ -500,7 +543,8 @@ export default function Game() {
             <p className="small">ร้านส้มตำแม่น้อย · ท่าน้ำกำปง</p>
             <p>ฟังลูกค้าสั่ง แล้วจำให้ได้ว่าใครกินอะไร</p>
             <button className="go" onClick={() => setIntro({ variant: "pitch", then: startDemo })}>ทดลองเล่น 5 คิว</button>
-            <button className="ghost" onClick={() => s.save.day === 1 ? setIntro({ variant: "story", then: () => begin(s.save) }) : begin(s.save)}>{s.save.day > 1 ? "เล่นต่อ" : "เปิดร้านปกติ"} · วันที่ {s.save.day}</button>
+            <button className="go story-go" onClick={startStory}>โหมดเรื่องราว · 7 วันกับร้านของแม่</button>
+            <button className="ghost" onClick={() => begin(s.save)}>โหมดทั่วไป{s.save.day > 1 ? " · เล่นต่อ" : ""} · วันที่ {s.save.day}</button>
             <button className="ghost view-board" onClick={() => setStandings(settings())}>ดูอันดับบนเครื่องนี้</button>
             <details><summary>วิธีเล่น</summary>
             <p>เดโมคิดคะแนนครั้งแรกของแต่ละคิวเท่านั้น ถ้าทำผิดหรือใช้ตัวช่วยจนต้องลองใหม่ คิวนั้นได้ 0 และเริ่มคอมโบคะแนนใหม่ ลองซ้ำเพื่อผ่านได้ แต่จะไม่ได้คะแนนเพิ่ม</p>
@@ -537,7 +581,7 @@ export default function Game() {
         </Results>
       )}
 
-      {!demo && s.phase === "end" && !s.notebook && (
+      {!demo && !story && s.phase === "end" && !s.notebook && (
         <div className="over">
           <div className="card">
             <h1>{won ? "ปิดร้านกำไรงาม" : s.strikes >= MAX_STRIKES ? "วันนี้ร้านเจ๊ง" : "ยังไม่ถึงเป้า"}</h1>
@@ -560,7 +604,7 @@ export default function Game() {
                     </div>
                   ))}
                 </div>
-                <button className="claim" disabled>Claim การ์ดลูกค้ารู้ใจบน KUB Chain (เร็วๆ นี้)</button>
+                <MemoryShelf eligible={earnedCards} />
               </>
             ) : (
               <p className="small">ยังไม่มีลูกค้าใหม่ที่รู้ใจ เสิร์ฟถูกเองโดยไม่ดูข้อความหรือสมุดของแม่ จะได้ความสนิทเพิ่มครั้งละ 1 แต้ม</p>
@@ -568,6 +612,38 @@ export default function Game() {
             {s.save.unlocked && <p className="small">พรุ่งนี้มีลูกค้าหน้าใหม่แวะมาเพิ่ม</p>}
             <button className="go" onClick={() => begin(s.save)}>เปิดร้าน วันที่ {s.save.day}</button>
             <button className="ghost" onClick={openNotebook}>เปิดสมุดของแม่</button>
+          </div>
+        </div>
+      )}
+      {story && s.phase === "end" && !s.notebook && s.save.day <= STORY_DAYS_TOTAL && (
+        <div className="over">
+          <div className="card story-end">
+            <h1>ปิดร้าน วันที่ {s.save.day - 1}</h1>
+            <div className="stats">
+              <div><b>฿{s.money}</b>เงินวันนี้</div>
+              <div><b>{s.perfect}/{served}</b>เป๊ะ</div>
+              <div><b>{s.hints.length}/3</b>คำใบ้สูตรแม่</div>
+            </div>
+            {storyDay(s.save.day - 1)?.close && <p className="call">📞 {storyDay(s.save.day - 1)?.close}</p>}
+            <button className="go" onClick={() => beginStory({ save: s.save, hints: s.hints })}>{storyDay(s.save.day)?.open}</button>
+            <button className="ghost" onClick={openNotebook}>เปิดสมุดของแม่</button>
+            <button className="ghost" onClick={toTitle}>กลับหน้าแรก (เล่นต่อได้ภายหลัง)</button>
+          </div>
+        </div>
+      )}
+
+      {story && s.phase === "end" && !s.notebook && s.save.day > STORY_DAYS_TOTAL && (
+        <div className="over">
+          <div className="card story-ending">
+            <Avatar id={MOM.id} look={MOM.look} mood="happy" size={120} />
+            <h1>หน้าสุดท้ายของสมุดแม่</h1>
+            <p className="call">แม่ชิมคำแรก แล้วเงียบไปครู่หนึ่ง<br /><b>“30 ปี เพิ่งมีคนตำให้แม่กิน”</b></p>
+            <p className="small">แม่หยิบปากกา เขียนบรรทัดสุดท้ายลงในสมุดด้วยลายมือตัวเอง<br />ตำปู · เผ็ด 2 เม็ด · ไม่ใส่ถั่ว</p>
+            <p className="sign">ส้มตำแม่น้อย · ขอเหมือนเดิม</p>
+            <p className="small">“ร้านนี้เป็นของลูกแล้วนะ” — Mom: &ldquo;It&apos;s your stall now.&rdquo;</p>
+            <MemoryShelf eligible={earnedCards} />
+            <button className="go" onClick={toTitle}>เปิดร้านต่อในโหมดทั่วไป</button>
+            <button className="ghost" onClick={restartStory}>เริ่มเรื่องใหม่</button>
           </div>
         </div>
       )}
