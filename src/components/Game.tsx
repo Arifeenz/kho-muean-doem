@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { DayScore, Results, Standings } from "./Scores";
 import { EMPTY_SCORE, maximumDemo, normalize, scoreAttempt, type Score, type Settings } from "@/game/performance";
 import CookingScene from "./CookingScene";
@@ -571,6 +572,7 @@ export default function Game() {
             <button className="go story-go" onClick={startStory}>โหมดเรื่องราว · 7 วันกับร้านของแม่</button>
             <button className="ghost" onClick={() => begin(s.save)}>โหมดทั่วไป{s.save.day > 1 ? " · เล่นต่อ" : ""} · วันที่ {s.save.day}</button>
             <button className="ghost view-board" onClick={() => setStandings(settings())}>ดูอันดับบนเครื่องนี้</button>
+            <Link href="/bonus" className="ghost" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, borderRadius: 12, textDecoration: "none" }}>Solana Memory Passport</Link>
             <details><summary>วิธีเล่น</summary>
             <p>เดโมคิดคะแนนครั้งแรกของแต่ละคิวเท่านั้น ถ้าทำผิดหรือใช้ตัวช่วยจนต้องลองใหม่ คิวนั้นได้ 0 และเริ่มคอมโบคะแนนใหม่ ลองซ้ำเพื่อผ่านได้ แต่จะไม่ได้คะแนนเพิ่ม</p>
             <p>แม่น้อยตำส้มตำริมน้ำมา 30 ปีจนข้อมือเจ็บ คุณกลับบ้านมารับร้านต่อ ลูกค้าประจำของแม่มาจากทุกภาค พูดสั่งด้วยสำเนียงของตัวเอง ไม่มีรูปให้ดู ต้องฟังแล้วตำให้ถูก และจำให้ได้เหมือนที่แม่เคยจำ</p>
