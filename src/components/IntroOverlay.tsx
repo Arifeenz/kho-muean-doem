@@ -6,6 +6,7 @@ import Mortar from "./Mortar";
 import { Regular } from "./Regular";
 import River from "./River";
 import { CUSTOMER_BY_ID, REGIONS } from "@/game/customers";
+import { playNotebook } from "@/game/soundManager";
 import { speakLines, stopSpeech } from "@/game/speech";
 
 const LEAD = "isan-somboon";
@@ -58,6 +59,7 @@ export default function IntroOverlay({ variant = "pitch", muted, onDone }: { var
     const c = CUSTOMER_BY_ID[LEAD];
     const timers = beats.slice(1).map((b, i) => setTimeout(() => {
       setBeat(i + 1);
+      if (b.show === "note" && !muted) playNotebook();
       if (b.speak && !muted) speakLines(c, [{ key: "usual", text: REGIONS[c.region].usual }]);
     }, b.at));
     timers.push(setTimeout(() => end.current(), total));

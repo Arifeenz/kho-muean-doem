@@ -1,3 +1,4 @@
+import { voicePriority } from "./soundManager";
 import type { Customer, LineKey } from "./types";
 
 export type { LineKey } from "./types";
@@ -63,6 +64,7 @@ export function stopSpeech() {
   const cleanup = release;
   release = undefined;
   cleanup?.();
+  voicePriority(false);
 }
 
 export function voiceMissing(lang: string): boolean {
@@ -73,11 +75,12 @@ export function voiceMissing(lang: string): boolean {
 
 // Each source owns its handlers and timeout. Retire it before switching to
 // synthesis or the next line, even if both play() rejection and error fire.
-export function speakLines(c: Voice, lines: Line[], onFailure?: () => void): boolean {
+export function speakLines(c: Voice, lines: Line[], onFailure?: () => void, onComplete?: () => void): boolean {
   stopSpeech();
-  if (!lines.length || typeof window === "undefined") return false;
+  if (!lines.length || typeof window === "undefined" || (typeof document !== "undefined" && document.hidden)) return false;
 
   function play(index: number, recorded: boolean) {
+    voicePriority(true);
     const line = lines[index];
     const token = ++generation;
     let timer: ReturnType<typeof setTimeout>;
@@ -91,6 +94,7 @@ export function speakLines(c: Voice, lines: Line[], onFailure?: () => void): boo
       // A missing annoyed preface must never swallow the actual order.
       if (index + 1 < lines.length) return next(index + 1);
       if (failed) onFailure?.();
+      onComplete?.();
     }
     const fail = () => finish(true);
     const end = () => finish(false);

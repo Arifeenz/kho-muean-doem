@@ -3,7 +3,8 @@ import { cook, cookingResult, dragStep, initialCooking, TURN, type CookingResult
 import type { Build } from "@/game/menus";
 import { kitchenSound, silence } from "@/game/sfx";
 import Rhythm, { inGold } from "./Rhythm";
-import { createMortar } from "./cookingArt";
+import { stopMixing } from "@/game/soundManager";
+import { createMortar, IMPACT_MS, SERVE_MS } from "./cookingArt";
 import "./cooking.css";
 
 type Props = {
@@ -29,11 +30,12 @@ export default function CookingScene({ build, rhythm, muted, onFinish }: Props) 
     let dirty = true;
     let pointer: number | undefined;
     let drag: Drag | undefined;
-    let frame = 0, last = performance.now(), soundAt = -200;
+    let frame = 0, last = performance.now();
     function sound(key: string) {
       if (!latest.current.muted && !document.hidden) kitchenSound(key);
     }
     function release() {
+      stopMixing();
       if (pointer !== undefined && el.hasPointerCapture(pointer)) el.releasePointerCapture(pointer);
       pointer = undefined;
       drag = undefined;
@@ -45,7 +47,6 @@ export default function CookingScene({ build, rhythm, muted, onFinish }: Props) 
       if (action.type !== "tick" || state.stage !== prev.stage) dirty = true;
       if (state.stage !== prev.stage) {
         release();
-        if (state.stage === "plate") sound("plate");
       }
       if (prev.stage !== state.stage || prev.hits !== state.hits || prev.assisted !== state.assisted ||
           Math.floor(prev.mixed * 100) !== Math.floor(state.mixed * 100)) setView(state);
@@ -54,16 +55,12 @@ export default function CookingScene({ build, rhythm, muted, onFinish }: Props) 
     function hit(p: Point) {
       if (dispatch({ type: "hit", gold: rhythm && inGold(bar.current) })) {
         art.aim(p);
-        sound("strike");
       }
     }
     function stir(p: Point, delta: number) {
       dirty = true;
       art.stir(p, delta);
-      if (Math.abs(delta) > 0.005 && state.elapsed - soundAt > 120) {
-        sound("stir");
-        soundAt = state.elapsed;
-      }
+      if (Math.abs(delta) > 0.005) sound("stir");
     }
     function tick(now: number) {
       const ms = Math.min(64, Math.max(0, now - last));
@@ -72,7 +69,10 @@ export default function CookingScene({ build, rhythm, muted, onFinish }: Props) 
         const a = TURN * state.mixed;
         stir({ x: 58 * Math.cos(a), y: 58 * Math.sin(a) }, TURN * ms / 1250);
       }
+      const before = state.age;
       dispatch({ type: "tick", ms });
+      if (state.stage === "pound" && state.hits && before < IMPACT_MS && state.age >= IMPACT_MS) sound("strike");
+      if (state.stage === "plate" && before <= SERVE_MS && state.age > SERVE_MS) sound("plate");
       if (state.stage === "done") {
         latest.current.onFinish(cookingResult(state));
         return;
