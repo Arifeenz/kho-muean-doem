@@ -74,7 +74,13 @@ contract KhoMueanDoemMemories is ERC1155, Ownable {
     function _claim(uint256 tokenId) private {
         if (claimed[msg.sender][tokenId]) revert AlreadyClaimed(tokenId);
         claimed[msg.sender][tokenId] = true;
-        _mint(msg.sender, tokenId, 1, "");
+        // Mint via _update, not _mint: KUB Wallet players are smart accounts and may not
+        // implement onERC1155Received. Soulbound cards never need a receiver hook.
+        uint256[] memory ids = new uint256[](1);
+        uint256[] memory values = new uint256[](1);
+        ids[0] = tokenId;
+        values[0] = 1;
+        _update(address(0), msg.sender, ids, values);
         emit MemoryClaimed(msg.sender, tokenId);
     }
 

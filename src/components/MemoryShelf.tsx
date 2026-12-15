@@ -1,12 +1,33 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BaseError, ContractFunctionRevertedError, createPublicClient, createWalletClient, custom, http, type Address, type EIP1193Provider, type Hex } from "viem";
+import { BaseError, ContractFunctionRevertedError, createPublicClient, createWalletClient, custom, fallback, http, type Address, type EIP1193Provider, type Hex } from "viem";
 import { ALL_CARDS, CARD_TITLE, EXPLORER, MEMORY_ABI, MEMORY_CHAIN, MEMORY_CONTRACT, MOM_PAGE, REGULAR_CARDS } from "@/game/memory";
 
 type Eth = EIP1193Provider;
-const getEth = (): Eth | undefined => (typeof window === "undefined" ? undefined : (window as unknown as { ethereum?: Eth }).ethereum);
-const reader = createPublicClient({ chain: MEMORY_CHAIN, transport: http() });
+
+// EIP-6963: prefer KUB Wallet (rdns com.kubwallet) over whatever sits on window.ethereum.
+const announced: { rdns: string; provider: Eth }[] = [];
+if (typeof window !== "undefined") {
+  window.addEventListener("eip6963:announceProvider", (e) => {
+    const d = (e as CustomEvent<{ info: { rdns: string }; provider: Eth }>).detail;
+    if (d?.provider && !announced.some((a) => a.provider === d.provider)) announced.push({ rdns: d.info?.rdns ?? "", provider: d.provider });
+  });
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+}
+const getEth = (): Eth | undefined => {
+  if (typeof window === "undefined") return undefined;
+  return announced.find((a) => a.rdns === "com.kubwallet")?.provider
+    ?? (window as unknown as { ethereum?: Eth }).ethereum
+    ?? announced[0]?.provider;
+};
+
+// Public KUB RPCs ban fast pollers: poll slowly and fall back to the second endpoint.
+const rpcs = MEMORY_CHAIN.id === 96 ? ["https://rpc.bitkubchain.io", "https://rpc.kubchain.io"] : [...MEMORY_CHAIN.rpcUrls.default.http];
+const reader = createPublicClient({ chain: MEMORY_CHAIN, transport: fallback(rpcs.map((u) => http(u))), pollingInterval: 10_000 });
+
+/** KUB Mainnet has no EIP-1559: send legacy transactions priced from the chain. */
+const legacy = async () => ({ type: "legacy" as const, gasPrice: await reader.getGasPrice() });
 let lastAccount: Address | null = null;
 
 function explain(e: unknown): string {
@@ -16,7 +37,7 @@ function explain(e: unknown): string {
     if (name === "AlreadyClaimed") return "เก็บการ์ดใบนี้ไว้แล้ว";
     if (name === "MissingRegulars") return "ต้องมีการ์ดลูกค้าประจำครบ 3 ใบก่อน";
     if (name === "BadSignature") return "ลายเซ็นไม่ถูกต้อง ลองใหม่อีกครั้ง";
-    if (/reject|denied/i.test(e.shortMessage)) return "ยกเลิกใน wallet แล้ว";
+    if (/reject|denied|4001/i.test(e.shortMessage) || (e as { code?: number }).code === 4001) return "ยกเลิกใน wallet แล้ว";
     return e.shortMessage;
   }
   return e instanceof Error ? e.message : "เกิดข้อผิดพลาด";
@@ -89,13 +110,13 @@ export default function MemoryShelf({ eligible }: { eligible: number[] }) {
     if (!res.ok) throw new Error(data.error ?? "ขอลายเซ็นไม่สำเร็จ");
     const w = wallet()!;
     await w.switchChain({ id: MEMORY_CHAIN.id }).catch(() => {});
-    return w.writeContract({ account: who, chain: MEMORY_CHAIN, address: MEMORY_CONTRACT!, abi: MEMORY_ABI, functionName: "claim", args: [BigInt(id), data.signature as Hex] });
+    return w.writeContract({ account: who, chain: MEMORY_CHAIN, address: MEMORY_CONTRACT!, abi: MEMORY_ABI, functionName: "claim", args: [BigInt(id), data.signature as Hex], ...(await legacy()) });
   });
 
   const claimMom = () => send("mom", async (who) => {
     const w = wallet()!;
     await w.switchChain({ id: MEMORY_CHAIN.id }).catch(() => {});
-    return w.writeContract({ account: who, chain: MEMORY_CHAIN, address: MEMORY_CONTRACT!, abi: MEMORY_ABI, functionName: "claimMomPage", args: [] });
+    return w.writeContract({ account: who, chain: MEMORY_CHAIN, address: MEMORY_CONTRACT!, abi: MEMORY_ABI, functionName: "claimMomPage", args: [], ...(await legacy()) });
   });
 
   const hasAllRegulars = REGULAR_CARDS.every((id) => owned[id]);
@@ -128,7 +149,7 @@ export default function MemoryShelf({ eligible }: { eligible: number[] }) {
         })}
       </div>
       {msg === "no-wallet" ? (
-        <p className="small">ไม่พบ wallet ในเบราว์เซอร์นี้ เล่นเกมต่อได้ตามปกติ ถ้าจะเก็บการ์ด เปิดในแอป <a href={dappLink}>MetaMask</a> หรือเบราว์เซอร์ที่มี wallet</p>
+        <p className="small">ไม่พบ wallet ในเบราว์เซอร์นี้ เล่นเกมต่อได้ตามปกติ ถ้าจะเก็บการ์ด เปิดเกมในเบราว์เซอร์ของแอป KUB Wallet หรือ <a href={dappLink}>MetaMask</a></p>
       ) : msg && <p className="small">{msg}</p>}
       {tx && <p className="small"><a href={`${EXPLORER}/tx/${tx}`} target="_blank" rel="noreferrer">ดูธุรกรรมบน KUB Scan ↗</a></p>}
     </div>
