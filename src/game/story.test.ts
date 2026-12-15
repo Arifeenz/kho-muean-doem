@@ -44,8 +44,8 @@ test("day 1: Uncle Somboon says the usual and a miss drops his hearts", () => {
   assert.equal(miss.after.points, 0);
   assert.equal(miss.retry, false);
   assert.ok(miss.note);
-  // Next time he orders in full again.
-  assert.equal(storyVisit(1, 2, recordVisit(miss.after, v), c).level, 1);
+  // He comes back the next day and orders in full again.
+  assert.equal(storyVisit(2, 1, recordVisit(miss.after, v), c).level, 1);
 });
 
 test("a hint arrives after its queue even when the dish was wrong", () => {

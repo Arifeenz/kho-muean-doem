@@ -42,7 +42,7 @@ export interface StoryDay {
 
 const S = "isan-somboon", M = "south-man", K = "north-kamkaew";
 export const STORY_DAYS: StoryDay[] = [
-  { open: "วันที่ 1 · แม่เข้าโรงพยาบาล เราเปิดร้านแทน", plan: [S, M, S], script: { 0: "usual" },
+  { open: "วันที่ 1 · แม่เข้าโรงพยาบาล เราเปิดร้านแทน", plan: [S, M], script: { 0: "usual" },
     close: "แม่โทรมาจากโรงพยาบาล: “ลุงสมบัติมาไหมลูก… จำไม่ได้เหรอ ไม่เป็นไร แม่เองวันแรกก็จำใครไม่ได้หรอก”" },
   { open: "วันที่ 2 · ฝนเพิ่งหยุด ตลาดเงียบ", plan: [K, S, M],
     close: "แม่: “ป้าคำแก้วมาแล้วเหรอ ป้าเขาเป็นคนแรกที่อุ้มลูกตอนเกิดเลยนะ”" },
