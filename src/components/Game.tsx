@@ -17,6 +17,8 @@ import Kitchen from "./Kitchen";
 import Mortar from "./Mortar";
 import { BONUS_STAMP, bonusOutcome, bonusVisit, DEMO_PLAN, DEMO_STAMPS, demoOutcome, demoVisit } from "@/game/demo";
 import IntroOverlay, { type IntroVariant } from "./IntroOverlay";
+import MemoryShelf from "./MemoryShelf";
+import { CARD_OF, MEMORY_CONTRACT } from "@/game/memory";
 import { CUSTOMER_BY_ID, REGIONS } from "@/game/customers";
 import { MENUS, emptyBuild, type Build } from "@/game/menus";
 import {
@@ -376,6 +378,7 @@ export default function Game() {
   const dayShown = s.phase === "end" ? s.save.day - 1 : s.save.day;
   const knownCount = s.save.cast.filter((id) => levelOf(bondOf(s.save, id).points) === 3).length;
   const level = levelOf(bond.points);
+  const earnedCards = s.save.cast.filter((id) => CARD_OF[id] && levelOf(bondOf(s.save, id).points) === 3).map((id) => CARD_OF[id]);
   const stamp = demo ? (s.bonus ? BONUS_STAMP : DEMO_STAMPS[s.index]) : undefined;
   const subtitle = s.visit ? c.en?.[visitKey(s.visit)] : undefined;
 
@@ -479,6 +482,7 @@ export default function Game() {
                 );
               })}
             </ul>
+            <MemoryShelf eligible={earnedCards} />
             <button className="go" onClick={() => setS((p) => ({ ...p, notebook: false }))}>ปิดสมุด</button>
           </div>
         </div>
@@ -527,8 +531,9 @@ export default function Game() {
                 <span className="en-sub">{c.story.enMemory}</span>
                 <span className="souvenir">ของที่ระลึก: {c.story.souvenir}</span>
               </div>}
-              <small>การ์ดตัวอย่าง · ยังไม่ได้ Mint NFT</small>
+              {!MEMORY_CONTRACT && <small>การ์ดตัวอย่าง · ยังไม่ได้ Mint NFT</small>}
             </div>
+            <MemoryShelf eligible={earnedCards} />
         </Results>
       )}
 

@@ -423,3 +423,16 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 @keyframes introPop{from{transform:translateX(-50%) scale(.2)}to{transform:translateX(-50%) scale(1)}}
 .intro-note{align-self:end;white-space:pre-line;max-width:22em;background:#fbf3dc;color:#3a2a20;border:1px solid #d5b574;border-radius:6px;padding:18px 22px;
   font-size:clamp(16px,3.6vw,22px);line-height:1.6;transform:rotate(-1.5deg);box-shadow:4px 6px #0004;animation:introIn .5s ease-out}
+
+/* Memory cards on KUB Chain (MemoryShelf) */
+.shelf{display:grid;gap:8px;margin:10px 0;padding:10px;border:2px dashed #d5b574;border-radius:12px;background:#fffaf0;text-align:left}
+.shelf-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.shelf-head .ghost{padding:4px 10px;font-size:.85em}
+.shelf-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.shelf-card{display:grid;justify-items:center;gap:3px;text-align:center;font-size:.75em}
+.shelf-card img{width:100%;max-width:72px;height:auto;border-radius:6px}
+.shelf-card.locked img{filter:grayscale(1) opacity(.45)}
+.shelf-card.can img{box-shadow:0 0 0 3px #ffc93c}
+.shelf-card .go{padding:3px 6px;font-size:.95em;min-height:0}
+.shelf-card .tag{font-size:.9em;opacity:.8}
+.chain-note{opacity:.7}
