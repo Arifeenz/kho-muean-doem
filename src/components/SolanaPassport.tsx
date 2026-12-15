@@ -4,12 +4,24 @@ import { useState } from "react";
 import Link from "next/link";
 import River from "./River";
 import { Buffer } from "buffer";
-import { createPublicClient, fallback, http, isAddress, type Address } from "viem";
-import { ALL_CARDS, CARD_TITLE, MEMORY_ABI, MEMORY_CHAIN, MEMORY_CONTRACT } from "@/game/memory";
+import { createPublicClient, createWalletClient, custom, fallback, http, isAddress, type Address, type EIP1193Provider, type Hex } from "viem";
+import { ALL_CARDS, CARD_TITLE, EXPLORER, MEMORY_ABI, MEMORY_CHAIN, MEMORY_CONTRACT } from "@/game/memory";
 
 const FALLBACK_CONTRACT: Address = "0xD48aB343AB847BfD7A243Ceed5C80C357cCEa865";
 const CONTRACT = MEMORY_CONTRACT ?? FALLBACK_CONTRACT;
+const GOLD_CONTRACT: Address = "0xBF919a517167c24ad9f1D214503D4d212a1F15a8";
+const USDT_CONTRACT: Address = "0x21CdC3706B8C7B1836Df0E533Dd884069521350B";
+const GOLD_PRICE = BigInt(10_000); // 0.01 USDT (6 decimals)
 const MEMO_PROGRAM_STR = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+
+const ERC20_APPROVE_ABI = [
+  { type: "function", name: "approve", stateMutability: "nonpayable", inputs: [{ name: "spender", type: "address" }, { name: "amount", type: "uint256" }], outputs: [{ type: "bool" }] },
+] as const;
+
+const GOLD_ABI = [
+  { type: "function", name: "mintGold", stateMutability: "nonpayable", inputs: [{ name: "id", type: "uint256" }], outputs: [] },
+  { type: "function", name: "goldClaimed", stateMutability: "view", inputs: [{ name: "player", type: "address" }, { name: "id", type: "uint256" }], outputs: [{ type: "bool" }] },
+] as const;
 
 const KUB_RPCS = MEMORY_CHAIN.id === 96 ? ["https://rpc.bitkubchain.io", "https://rpc.kubchain.io"] : [...MEMORY_CHAIN.rpcUrls.default.http];
 const kubReader = createPublicClient({
@@ -42,6 +54,8 @@ export default function SolanaPassport() {
   const [txSig, setTxSig] = useState<string | null>(null);
   const [memoSent, setMemoSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [goldBusy, setGoldBusy] = useState<number | null>(null);
+  const [goldTx, setGoldTx] = useState<Hex | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const readKubCards = async (addr: string) => {
@@ -161,6 +175,51 @@ export default function SolanaPassport() {
     }
   };
 
+  const upgradeGold = async (cardId: number) => {
+    setError(null);
+    const eth = (window as unknown as { ethereum?: EIP1193Provider }).ethereum;
+    if (!eth) {
+      setError("กรุณาเชื่อมต่อ MetaMask / KUB Wallet ก่อน");
+      return;
+    }
+    setGoldBusy(cardId);
+    try {
+      const wallet = createWalletClient({ chain: MEMORY_CHAIN, transport: custom(eth) });
+      const [addr] = await wallet.requestAddresses();
+      try { await wallet.switchChain({ id: MEMORY_CHAIN.id }); }
+      catch { await wallet.addChain({ chain: MEMORY_CHAIN }); await wallet.switchChain({ id: MEMORY_CHAIN.id }); }
+
+      const gasPrice = await kubReader.getGasPrice();
+      const approveHash = await wallet.writeContract({
+        address: USDT_CONTRACT,
+        abi: ERC20_APPROVE_ABI,
+        functionName: "approve",
+        args: [GOLD_CONTRACT, GOLD_PRICE],
+        account: addr,
+        type: "legacy",
+        gasPrice,
+      });
+      await kubReader.waitForTransactionReceipt({ hash: approveHash });
+
+      const mintGasPrice = await kubReader.getGasPrice();
+      const mintHash = await wallet.writeContract({
+        address: GOLD_CONTRACT,
+        abi: GOLD_ABI,
+        functionName: "mintGold",
+        args: [BigInt(cardId)],
+        account: addr,
+        type: "legacy",
+        gasPrice: mintGasPrice,
+      });
+      await kubReader.waitForTransactionReceipt({ hash: mintHash });
+      setGoldTx(mintHash);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "อัปเกรดฉบับทองไม่สำเร็จ");
+    } finally {
+      setGoldBusy(null);
+    }
+  };
+
   const solscanUrl = txSig
     ? `https://solscan.io/tx/${txSig}${cluster === "devnet" ? "?cluster=devnet" : ""}`
     : null;
@@ -215,10 +274,31 @@ export default function SolanaPassport() {
                 <>
                   พบการ์ด <b>{cards.length}</b> ใบ:{" "}
                   {cards.map((id) => `#${id} ${CARD_TITLE[id] ?? ""}`).join(" · ")}
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 8 }}>
+                    {cards.map((id) => (
+                      <button
+                        key={id}
+                        className="go"
+                        style={{ width: "auto", marginTop: 0, padding: "6px 12px", fontSize: "0.82rem", minHeight: 34 }}
+                        onClick={() => upgradeGold(id)}
+                        disabled={goldBusy !== null}
+                      >
+                        {goldBusy === id ? "กำลังอัปเกรด..." : `อัปเป็นฉบับทอง #${id} (0.01 USDT)`}
+                      </button>
+                    ))}
+                  </div>
                 </>
               ) : (
                 "ยังไม่พบการ์ดใน address นี้ (ยังทดสอบประทับตราได้ด้วย cards:none)"
               )}
+            </div>
+          )}
+          {goldTx && (
+            <div className="small" style={{ marginTop: 8, padding: "8px 12px", borderRadius: 10, background: "#e8f5e9", color: "#1b5e20" }}>
+              <b>Gold Edition Minted!</b>{" "}
+              <a href={`${EXPLORER}/tx/${goldTx}`} target="_blank" rel="noreferrer">
+                ดูบน KubScan ↗
+              </a>
             </div>
           )}
         </section>
