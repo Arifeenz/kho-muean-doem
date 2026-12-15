@@ -11,6 +11,7 @@
     "voice-script": "tsx scripts/voice-script.ts"
   },
   "dependencies": {
+    "@solana/web3.js": "^3.2.1",
     "@walletconnect/ethereum-provider": "^2.26.2",
     "next": "15.5.29",
     "qrcode": "^1.5.4",
