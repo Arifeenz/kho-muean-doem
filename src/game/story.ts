@@ -14,7 +14,7 @@ export const STORY_DAYS_TOTAL = 7;
 
 /** Mom: Isan-born, 30 years in the south. Her order is assembled from three hints. */
 export const MOM: Customer = {
-  id: "mom", name: "แม่น้อย", region: "isan", menu: "somtum", lang: "th", voiced: false,
+  id: "mom", name: "แม่น้อย", region: "isan", menu: "somtum", lang: "th", voiced: true,
   usual: { type: "pu", chili: 2, peanut: false },
   say: "ขอเหมือนเดิม", regularLine: "ขอเหมือนเดิม",
   twist: { text: "ขอเหมือนเดิม", change: {} },
