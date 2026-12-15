@@ -16,7 +16,7 @@ import Hearts from "./Hearts";
 import Kitchen from "./Kitchen";
 import Mortar from "./Mortar";
 import { BONUS_STAMP, bonusOutcome, bonusVisit, DEMO_PLAN, DEMO_STAMPS, demoOutcome, demoVisit } from "@/game/demo";
-import IntroOverlay from "./IntroOverlay";
+import IntroOverlay, { type IntroVariant } from "./IntroOverlay";
 import { CUSTOMER_BY_ID, REGIONS } from "@/game/customers";
 import { MENUS, emptyBuild, type Build } from "@/game/menus";
 import {
@@ -132,7 +132,7 @@ export default function Game() {
   const [pound] = useState(createPound);
   const bar = useRef<HTMLDivElement>(null);
   const [muted, setMuted] = useState(false);
-  const [intro, setIntro] = useState(false);
+  const [intro, setIntro] = useState<{ variant: IntroVariant; then: () => void } | null>(null);
   const quiet = useRef(false);
   const demo = s.mode === "demo";
   const c = CUSTOMER_BY_ID[s.plan[s.index]] ?? CUSTOMER_BY_ID["isan-somboon"];
@@ -396,7 +396,7 @@ export default function Game() {
         </div>
         </>}
         <button className="book" onClick={openNotebook} disabled={!canAct && s.phase !== "end"}>
-          สมุดจด{!demo && canAct && !s.peeked ? " (เสียเวลา)" : ""}
+          สมุดของแม่{!demo && canAct && !s.peeked ? " (เสียเวลา)" : ""}
         </button>
         <button className="book mute" aria-pressed={muted} onClick={() => {
           quiet.current = !muted;
@@ -462,7 +462,7 @@ export default function Game() {
       {s.notebook && (
         <div className="over" onClick={() => setS((p) => ({ ...p, notebook: false }))}>
           <div className="card" onClick={(e) => e.stopPropagation()}>
-            <h1>สมุดจดลูกค้า</h1>
+            <h1>สมุดของแม่</h1>
             <p className="small">{s.bonus ? "จานพิเศษนี้ลองได้เรื่อย ๆ สถิติ 5 คิวแรกจะคงเดิม" : demo ? "เปิดสมุดแล้วความสนิทจะไม่เพิ่ม หากเป็นคิวลุงสมบัติต้องลองใหม่" : `เปิดสมุดระหว่างลูกค้าสั่ง เสียความอดทน ${Math.round(NOTEBOOK_COST * 100)}% และรอบนั้นความสนิทจะไม่เพิ่ม`}</p>
             <ul className="book-list">
               {s.save.cast.map((id) => {
@@ -485,7 +485,7 @@ export default function Game() {
       )}
 
       {standings && <Standings settings={standings} close={() => setStandings(null)} />}
-      {intro && <IntroOverlay muted={muted} onDone={() => { setIntro(false); startDemo(); }} />}
+      {intro && <IntroOverlay variant={intro.variant} muted={muted} onDone={() => { const then = intro.then; setIntro(null); then(); }} />}
       {s.phase === "start" && !intro && !s.notebook && !standings && (
         <div className="over">
           <div className="card welcome">
@@ -493,13 +493,14 @@ export default function Game() {
               {demoSave().cast.map((id) => <Avatar key={id} id={id} look={CUSTOMER_BY_ID[id].look} mood="happy" />)}
             </div>
             <h1>ขอเหมือนเดิม</h1>
+            <p className="small">ร้านส้มตำแม่น้อย · ท่าน้ำกำปง</p>
             <p>ฟังลูกค้าสั่ง แล้วจำให้ได้ว่าใครกินอะไร</p>
-            <button className="go" onClick={() => setIntro(true)}>ทดลองเล่น 5 คิว</button>
-            <button className="ghost" onClick={() => begin(s.save)}>{s.save.day > 1 ? "เล่นต่อ" : "เปิดร้านปกติ"} · วันที่ {s.save.day}</button>
+            <button className="go" onClick={() => setIntro({ variant: "pitch", then: startDemo })}>ทดลองเล่น 5 คิว</button>
+            <button className="ghost" onClick={() => s.save.day === 1 ? setIntro({ variant: "story", then: () => begin(s.save) }) : begin(s.save)}>{s.save.day > 1 ? "เล่นต่อ" : "เปิดร้านปกติ"} · วันที่ {s.save.day}</button>
             <button className="ghost view-board" onClick={() => setStandings(settings())}>ดูอันดับบนเครื่องนี้</button>
             <details><summary>วิธีเล่น</summary>
             <p>เดโมคิดคะแนนครั้งแรกของแต่ละคิวเท่านั้น ถ้าทำผิดหรือใช้ตัวช่วยจนต้องลองใหม่ คิวนั้นได้ 0 และเริ่มคอมโบคะแนนใหม่ ลองซ้ำเพื่อผ่านได้ แต่จะไม่ได้คะแนนเพิ่ม</p>
-            <p>คุณคือแม่ค้าส้มตำ ลูกค้าจากทุกภาคพูดสั่งด้วยสำเนียงของตัวเอง ไม่มีรูปให้ดู ต้องฟังแล้วตำให้ถูก</p>
+            <p>แม่น้อยตำส้มตำริมน้ำมา 30 ปีจนข้อมือเจ็บ คุณกลับบ้านมารับร้านต่อ ลูกค้าประจำของแม่มาจากทุกภาค พูดสั่งด้วยสำเนียงของตัวเอง ไม่มีรูปให้ดู ต้องฟังแล้วตำให้ถูก และจำให้ได้เหมือนที่แม่เคยจำ</p>
             <p>เสิร์ฟถูกเองสองครั้ง ลูกค้าจะสนิทขึ้น จาก<b>ลูกค้าใหม่</b>ที่สั่งเต็มประโยค เป็น<b>ขาประจำ</b>ที่พูดสั้นลง จนเป็น<b>ลูกค้ารู้ใจ</b>ที่เดินมาพูดแค่ &ldquo;ขอเหมือนเดิม&rdquo; คุณต้องจำเองว่าเขากินอะไร</p>
             <p className="small">วันละ {DAY_SIZE} คิว · เป้า ฿{GOAL} · พลาดหนักได้ {MAX_STRIKES} ครั้ง · ฟังซ้ำบ่อยลูกค้าหัวร้อน · ความคืบหน้าเก็บไว้ในเบราว์เซอร์นี้</p>
             {ENABLE_INTERACTIVE_COOKING ? <p>เลือกเมนู พริก และถั่ว กดเริ่มตำ! แตะครก 3 ครั้ง แล้วลากช้อนเป็นวง หรือเลือกตำอัตโนมัติ ทำถูกและคลุกเองได้เพิ่ม 20 แต้ม</p> : <p>เลือกเมนู พริก และถั่ว แล้วกดเสิร์ฟครั้งเดียว</p>}
@@ -557,11 +558,11 @@ export default function Game() {
                 <button className="claim" disabled>Claim การ์ดลูกค้ารู้ใจบน KUB Chain (เร็วๆ นี้)</button>
               </>
             ) : (
-              <p className="small">ยังไม่มีลูกค้าใหม่ที่รู้ใจ เสิร์ฟถูกเองโดยไม่ดูข้อความหรือสมุดจด จะได้ความสนิทเพิ่มครั้งละ 1 แต้ม</p>
+              <p className="small">ยังไม่มีลูกค้าใหม่ที่รู้ใจ เสิร์ฟถูกเองโดยไม่ดูข้อความหรือสมุดของแม่ จะได้ความสนิทเพิ่มครั้งละ 1 แต้ม</p>
             )}
             {s.save.unlocked && <p className="small">พรุ่งนี้มีลูกค้าหน้าใหม่แวะมาเพิ่ม</p>}
             <button className="go" onClick={() => begin(s.save)}>เปิดร้าน วันที่ {s.save.day}</button>
-            <button className="ghost" onClick={openNotebook}>เปิดสมุดจด</button>
+            <button className="ghost" onClick={openNotebook}>เปิดสมุดของแม่</button>
           </div>
         </div>
       )}
