@@ -445,3 +445,9 @@ button:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
 .story-ending{display:grid;justify-items:center;gap:6px;text-align:center}
 .story-ending .call{text-align:center;border-left:0;border:2px solid #d9822b}
 .story-ending .sign{font-size:1.3em;font-weight:800;background:#fff8e6;color:#b8281c;padding:10px 18px 6px;border-radius:8px;border:3px solid #b8281c;border-top:10px solid transparent;border-image:repeating-linear-gradient(90deg,var(--chili) 0 14px,#fff1d6 14px 28px) 10 3 3 3}
+.shelf-connect{display:flex;gap:6px;flex-wrap:wrap}
+.shelf-connect .go,.shelf-connect .ghost{padding:5px 10px;font-size:.85em;min-height:0}
+.pairing{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border-radius:10px;padding:10px}
+.pairing img{border-radius:6px;image-rendering:pixelated}
+.pairing div{display:grid;gap:6px;flex:1;min-width:160px}
+.pairing a.go{text-align:center;text-decoration:none;padding:8px 10px}
