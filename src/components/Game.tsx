@@ -15,7 +15,8 @@ import Avatar from "./Avatar";
 import Hearts from "./Hearts";
 import Kitchen from "./Kitchen";
 import Mortar from "./Mortar";
-import { bonusOutcome, bonusVisit, DEMO_PLAN, demoOutcome, demoVisit } from "@/game/demo";
+import { BONUS_STAMP, bonusOutcome, bonusVisit, DEMO_PLAN, DEMO_STAMPS, demoOutcome, demoVisit } from "@/game/demo";
+import IntroOverlay from "./IntroOverlay";
 import { CUSTOMER_BY_ID, REGIONS } from "@/game/customers";
 import { MENUS, emptyBuild, type Build } from "@/game/menus";
 import {
@@ -131,6 +132,7 @@ export default function Game() {
   const [pound] = useState(createPound);
   const bar = useRef<HTMLDivElement>(null);
   const [muted, setMuted] = useState(false);
+  const [intro, setIntro] = useState(false);
   const quiet = useRef(false);
   const demo = s.mode === "demo";
   const c = CUSTOMER_BY_ID[s.plan[s.index]] ?? CUSTOMER_BY_ID["isan-somboon"];
@@ -374,6 +376,8 @@ export default function Game() {
   const dayShown = s.phase === "end" ? s.save.day - 1 : s.save.day;
   const knownCount = s.save.cast.filter((id) => levelOf(bondOf(s.save, id).points) === 3).length;
   const level = levelOf(bond.points);
+  const stamp = demo ? (s.bonus ? BONUS_STAMP : DEMO_STAMPS[s.index]) : undefined;
+  const subtitle = s.visit ? c.en?.[visitKey(s.visit)] : undefined;
 
   return (
     <div className={demo ? "game demo" : "game"}>
@@ -410,6 +414,9 @@ export default function Game() {
         <div className="scenery"><River panorama /></div>
         <div className="awning" />
         <div className="bulbs">{Array.from({ length: 6 }, (_, i) => <span key={i} />)}</div>
+        {demo && s.phase === "order" && stamp && (
+          <div key={`stamp-${s.turn}`} className="stamp" aria-hidden><b>{stamp.th}</b><small>{stamp.en}</small></div>
+        )}
         <div key={s.turn} className={`who ${s.cookingResult?.mode === "manual" ? "returned" : ""} ${s.phase === "order" ? "chat" : ""} ${demo && s.index === 2 ? "greet" : ""}`}>
           <div className="tag">{region.tag} · {c.name}</div>
           <Avatar reaction={s.reaction} id={c.id} look={c.look} mood={s.mood} />
@@ -422,6 +429,7 @@ export default function Game() {
           <div className="bubble">
             {s.bubble.kind === "hidden" && <span className="hid">{s.bubble.main}</span>}
             {s.bubble.kind === "text" && <span>{s.bubble.main}</span>}
+            {demo && s.bubble.kind === "text" && subtitle && <small className="en-sub">{subtitle}</small>}
             {s.bubble.kind === "feedback" && <span className="fb">{s.bubble.main}</span>}
 
             {s.bubble.sub && <div className="sub">{s.bubble.sub}</div>}
@@ -477,7 +485,8 @@ export default function Game() {
       )}
 
       {standings && <Standings settings={standings} close={() => setStandings(null)} />}
-      {s.phase === "start" && !s.notebook && !standings && (
+      {intro && <IntroOverlay muted={muted} onDone={() => { setIntro(false); startDemo(); }} />}
+      {s.phase === "start" && !intro && !s.notebook && !standings && (
         <div className="over">
           <div className="card welcome">
             <div className="shop"><River /><div className="awning" />
@@ -485,7 +494,7 @@ export default function Game() {
             </div>
             <h1>ขอเหมือนเดิม</h1>
             <p>ฟังลูกค้าสั่ง แล้วจำให้ได้ว่าใครกินอะไร</p>
-            <button className="go" onClick={startDemo}>ทดลองเล่น 5 คิว</button>
+            <button className="go" onClick={() => setIntro(true)}>ทดลองเล่น 5 คิว</button>
             <button className="ghost" onClick={() => begin(s.save)}>{s.save.day > 1 ? "เล่นต่อ" : "เปิดร้านปกติ"} · วันที่ {s.save.day}</button>
             <button className="ghost view-board" onClick={() => setStandings(settings())}>ดูอันดับบนเครื่องนี้</button>
             <details><summary>วิธีเล่น</summary>
@@ -510,6 +519,13 @@ export default function Game() {
               <b>{c.name} · {region.tag}</b>
               <span>ลูกค้า{LEVEL_NAME[level]}</span>
               <Hearts points={bond.points} />
+              {c.story && <div className="memory">
+                <strong>{c.story.cardTitle}</strong>
+                <em>{c.story.enTitle}</em>
+                <span>{c.story.memory}</span>
+                <span className="en-sub">{c.story.enMemory}</span>
+                <span className="souvenir">ของที่ระลึก: {c.story.souvenir}</span>
+              </div>}
               <small>การ์ดตัวอย่าง · ยังไม่ได้ Mint NFT</small>
             </div>
         </Results>
