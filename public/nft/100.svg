@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" width="400" height="560">
+<rect width="400" height="560" rx="28" fill="#d9822b"/>
+<rect x="22" y="22" width="356" height="516" rx="18" fill="#fbf3dc" stroke="#402737" stroke-width="4"/>
+<rect x="22" y="22" width="356" height="34" rx="18" fill="#d9822b"/>
+<path d="M22 56h356" stroke="#402737" stroke-width="4"/>
+<g><rect x="125" y="170" width="150" height="130" rx="6" fill="#fff8e6" stroke="#402737" stroke-width="6"/><path d="M145 200h110M145 225h110M145 250h80" stroke="#c8b48c" stroke-width="5"/><path d="M200 262c-14-14-34 4-14 20l14 12 14-12c20-16 0-34-14-20z" fill="#e8553a"/></g>
+<text x="200" y="370" text-anchor="middle" font-family="Tahoma, 'Noto Sans Thai', sans-serif" font-size="27" font-weight="700" fill="#402737">หน้าสุดท้ายของสมุดแม่</text>
+<text x="200" y="404" text-anchor="middle" font-family="Tahoma, sans-serif" font-size="17" font-style="italic" fill="#6b4a5a">Mom&#39;s Last Notebook Page</text>
+<text x="200" y="455" text-anchor="middle" font-family="Tahoma, 'Noto Sans Thai', sans-serif" font-size="22" fill="#402737">แม่น้อย</text>
+<text x="200" y="510" text-anchor="middle" font-family="Tahoma, 'Noto Sans Thai', sans-serif" font-size="15" fill="#6b4a5a">ขอเหมือนเดิม · KUB Chain · #100</text>
+</svg>

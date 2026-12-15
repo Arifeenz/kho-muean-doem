@@ -1,0 +1,36 @@
+{
+  "name": "ตั๋วเรือเที่ยวสุดท้าย · The Last Ferry Ticket",
+  "description": "คนแรกที่พูดว่า คือเก่า กับเรา ไม่ใช่กับแม่ — The first regular who said \"the usual\" to you, not to Mom. Earned in ขอเหมือนเดิม (The Usual, Please!) by remembering ลุงสมบัติ's order until they only said \"the usual\". Cannot be bought or transferred.",
+  "image": "https://kho-muean-doem.vercel.app/nft/1.svg",
+  "external_url": "https://kho-muean-doem.vercel.app",
+  "attributes": [
+    {
+      "trait_type": "Customer",
+      "value": "ลุงสมบัติ"
+    },
+    {
+      "trait_type": "Customer ID",
+      "value": "isan-somboon"
+    },
+    {
+      "trait_type": "Region",
+      "value": "อีสาน"
+    },
+    {
+      "trait_type": "Job",
+      "value": "คนขับเรือข้ามฟาก"
+    },
+    {
+      "trait_type": "Souvenir",
+      "value": "ตั๋วเรือที่ลุงเขียนด้วยดินสอว่า นั่งฟรีตลอดชีพ"
+    },
+    {
+      "trait_type": "Bond",
+      "value": "รู้ใจ (Known)"
+    },
+    {
+      "trait_type": "Soulbound",
+      "value": "Yes"
+    }
+  ]
+}

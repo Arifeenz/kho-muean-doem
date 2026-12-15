@@ -1,0 +1,21 @@
+{
+  "name": "kho-muean-doem-onchain",
+  "version": "1.0.0",
+  "description": "KUB Chain memory cards for Kho Muean Doem",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "signer": "node scripts/new-signer.js",
+    "deploy:testnet": "hardhat run scripts/deploy.js --network kubTestnet",
+    "deploy:kub": "hardhat run scripts/deploy.js --network kub",
+    "flatten": "hardhat flatten contracts/KhoMueanDoemMemories.sol > KhoMueanDoemMemories.flat.sol"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^6.1.2",
+    "@openzeppelin/contracts": "5.0.2",
+    "dotenv": "^18.0.10",
+    "hardhat": "^2.30.0"
+  },
+  "private": true
+}
