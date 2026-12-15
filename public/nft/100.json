@@ -1,0 +1,20 @@
+{
+  "name": "หน้าสุดท้ายของสมุดแม่ · Mom's Last Notebook Page",
+  "description": "\"30 ปี เพิ่งมีคนตำให้แม่กิน\" Unlocked on-chain only by holding all three regulars' memory cards in ขอเหมือนเดิม (The Usual, Please!). Cannot be bought or transferred.",
+  "image": "https://kho-muean-doem.vercel.app/nft/100.svg",
+  "external_url": "https://kho-muean-doem.vercel.app",
+  "attributes": [
+    {
+      "trait_type": "Type",
+      "value": "Mom's Page"
+    },
+    {
+      "trait_type": "Requires",
+      "value": "Cards 1, 2, 5"
+    },
+    {
+      "trait_type": "Soulbound",
+      "value": "Yes"
+    }
+  ]
+}

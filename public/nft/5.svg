@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" width="400" height="560">
+<rect width="400" height="560" rx="28" fill="#b35587"/>
+<rect x="22" y="22" width="356" height="516" rx="18" fill="#f6e7c1" stroke="#402737" stroke-width="4"/>
+<rect x="22" y="22" width="356" height="34" rx="18" fill="#b35587"/>
+<path d="M22 56h356" stroke="#402737" stroke-width="4"/>
+<g><rect x="115" y="180" width="170" height="120" fill="#fff" stroke="#402737" stroke-width="6"/><path d="M130 290l40-60 40 60" fill="none" stroke="#e8553a" stroke-width="7"/><path d="M190 230h80v60h-80z" fill="none" stroke="#2c7fb8" stroke-width="6"/><circle cx="250" cy="205" r="14" fill="#ffc93c"/></g>
+<text x="200" y="370" text-anchor="middle" font-family="Tahoma, 'Noto Sans Thai', sans-serif" font-size="27" font-weight="700" fill="#402737">ภาพวาดสีเทียนของหลาน</text>
+<text x="200" y="404" text-anchor="middle" font-family="Tahoma, sans-serif" font-size="17" font-style="italic" fill="#6b4a5a">The Grandson&#39;s Crayon Drawing</text>
+<text x="200" y="455" text-anchor="middle" font-family="Tahoma, 'Noto Sans Thai', sans-serif" font-size="22" fill="#402737">ป้าคำแก้ว</text>
+<text x="200" y="510" text-anchor="middle" font-family="Tahoma, 'Noto Sans Thai', sans-serif" font-size="15" fill="#6b4a5a">ขอเหมือนเดิม · KUB Chain · #5</text>
+</svg>
