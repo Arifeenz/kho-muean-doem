@@ -1,6 +1,8 @@
 import { HIT_MS, PLATE_MS, TURN, type Cooking, type Point } from "@/game/cooking";
 import type { Build } from "@/game/menus";
 
+export const IMPACT_MS = 110;
+export const SERVE_MS = PLATE_MS * .32;
 const ink = "#42202a";
 type Kind = "strand" | "bean" | "tomato" | "chili" | "nut" | "crab";
 type Piece = Point & { kind: Kind; angle: number; scale: number; vx: number; vy: number; spin: number };
@@ -240,9 +242,9 @@ export function createMortar(canvas: HTMLCanvasElement, build: Build) {
   function draw(s: Cooking, ms: number, reduced: boolean) {
     ctx.putImageData(background,0,0);
     const plating = s.stage === "plate";
-    const served = plating && s.age > PLATE_MS*.32;
+    const served = plating && s.age > SERVE_MS;
     const hit = s.stage === "pound" && s.hits && s.age < HIT_MS;
-    if (hit && impacted < s.hits && s.age >= 110) {
+    if (hit && impacted < s.hits && s.age >= IMPACT_MS) {
       impacted = s.hits;
       if (!reduced) impact();
     }
@@ -280,8 +282,8 @@ export function createMortar(canvas: HTMLCanvasElement, build: Build) {
       oval(sauce,0,0,75);
       ctx.globalAlpha = 1;
     }
-    if (!reduced && hit && s.age > 110) {
-      const f = (s.age-110)/(HIT_MS-110);
+    if (!reduced && hit && s.age > IMPACT_MS) {
+      const f = (s.age-IMPACT_MS)/(HIT_MS-IMPACT_MS);
       ctx.globalAlpha = 1-f;
       for (let i=0;i<12;i++) at(tool.x,tool.y,i*TURN/12,1,() =>
         oval(i%2 ? "#ffda70" : "#e58435",0,16+f*(i%3+2)*15,2,4));
@@ -290,7 +292,7 @@ export function createMortar(canvas: HTMLCanvasElement, build: Build) {
     if (!plating) {
       const mixing = s.stage === "mix";
       if (mixing && !s.mixed && s.age < 80) tool = { x: -38,y:18 };
-      const lift = hit ? s.age < 110 ? 24*Math.sin(Math.PI*s.age/110) : 4*Math.sin((s.age-110)*Math.PI/220)
+      const lift = hit ? s.age < IMPACT_MS ? 24*Math.sin(Math.PI*s.age/IMPACT_MS) : 4*Math.sin((s.age-IMPACT_MS)*Math.PI/220)
         : mixing ? Math.max(0,55-s.age*.35) : 0;
       const withdraw = s.hits === 3 && !mixing ? Math.max(0, s.age-210)*1.6 : 0;
       utensil(mixing, reduced ? 0 : lift + withdraw);

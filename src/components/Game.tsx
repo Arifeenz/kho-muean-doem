@@ -9,6 +9,9 @@ import Rhythm, { inGold, SHOW_RHYTHM } from "./Rhythm";
 import Combo from "./Combo";
 import { EMPTY_RUN, reactionFor, updateRun, type Reaction, type Run } from "@/game/feedback";
 import { createPound } from "@/game/pound";
+import {
+  startSound, stopSound, muteSound, syncVisibility, playNotebook, playWriting, playMemoryUnlock,
+} from "@/game/soundManager";
 import { kitchenSound, silence, disposeAudio } from "@/game/sfx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "./Avatar";
@@ -153,7 +156,15 @@ export default function Game() {
     const saved = loadSave();
     if (saved) setS((p) => ({ ...p, save: saved }));
     window.speechSynthesis?.getVoices();
-    return () => { stopSpeech(); clearPreload(); disposeAudio(); pound.cancel(); };
+    const visibility = () => {
+      if (document.hidden) stopSpeech();
+      syncVisibility();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      stopSpeech(); clearPreload(); disposeAudio(); pound.cancel();
+    };
   }, [pound]);
 
   useEffect(() => {
@@ -246,6 +257,7 @@ export default function Game() {
     silence();
     stopSpeech();
     clearPreload();
+    stopSound();
     setS({ ...initial, save: loadSave() ?? newSave(), turn: s.turn + 1 });
   };
 
@@ -258,6 +270,7 @@ export default function Game() {
   };
 
   const begin = (save: Save) => {
+    startSound(quiet.current);
     stopSpeech();
     const plan = planDay(save.cast, save.featured, save.unlocked, Math.random);
     setS(freshVisit({ ...newRound(), save, plan, turn: s.turn }, 0, Math.random()));
@@ -269,6 +282,7 @@ export default function Game() {
     setS(freshVisit({ ...newRound(), mode: "story", save: prog.save, hints: prog.hints, plan: [...d.plan], turn: s.turn }, 0, 1));
   };
   const startStory = () => {
+    startSound(quiet.current);
     const saved = loadStory();
     if (saved && saved.save.day > 1 && saved.save.day <= STORY_DAYS_TOTAL) beginStory(saved);
     else setIntro({ variant: "story", then: () => beginStory(newStory()) });
@@ -279,6 +293,7 @@ export default function Game() {
     setIntro({ variant: "story", then: () => beginStory(newStory()) });
   };
   const toTitle = () => {
+    stopSound();
     stopSpeech();
     setS({ ...initial, save: loadSave() ?? newSave(), turn: s.turn + 1 });
   };
@@ -289,7 +304,9 @@ export default function Game() {
 
   const setOpt = (key: string, value: string | number | boolean) => {
     if (!canAct || s.build[key] === value) return;
-    if (!muted) kitchenSound(key);
+    const added = key === "chili" ? Number(value) > Number(s.build[key])
+      : key === "peanut" ? value === true : true;
+    if (!muted && added) kitchenSound(key);
     setS((p) => ({ ...p, build: { ...p.build, [key]: value } }));
   };
 
@@ -310,6 +327,7 @@ export default function Game() {
   };
 
   const openNotebook = () => {
+    if (!s.notebook) playNotebook();
     if (canAct && !s.peeked) {
       setS((p) => ({ ...p, notebook: true, peeked: true, patience: demo ? p.patience : Math.max(1, p.patience - NOTEBOOK_COST * PATIENCE_SEC) }));
     } else {
@@ -374,7 +392,10 @@ export default function Game() {
       silence();
       if (!quiet.current) {
         const key = r.kind !== "perfect" ? "bad" : firstKnown ? "known" : "ok";
-        speakLines(c, [{ key, text: region[key] }]);
+        const newHint = storyHint !== undefined && !s.hints.includes(storyHint);
+        const recorded = newHint || (!bond.learned && after.learned);
+        const afterVoice = firstMemory && !retry ? playMemoryUnlock : recorded ? playWriting : undefined;
+        speakLines(c, [{ key, text: region[key] }], undefined, afterVoice);
       }
       const completed = Date.now();
       setS((p) => p.phase !== (result ? "cooking" : "pounding") || p.turn !== s.turn ? p : ({
@@ -401,7 +422,7 @@ export default function Game() {
     } : undefined))) return;
     stopSpeech();
     silence();
-    if (!muted) kitchenSound("pound", run.combo > s.run.combo ? run.combo : 0);
+    if (!muted) kitchenSound("pound", !firstMemory && run.combo > s.run.combo ? run.combo : 0);
     setS((p) => p.turn === s.turn && p.phase === "order" ? { ...p, phase: "pounding" } : p);
   };
 
@@ -439,6 +460,7 @@ export default function Game() {
         </button>
         <button className="book mute" aria-pressed={muted} onClick={() => {
           quiet.current = !muted;
+          muteSound(!muted);
           setMuted(!muted);
           stopSpeech();
           silence();
@@ -542,7 +564,10 @@ export default function Game() {
             <h1>ขอเหมือนเดิม</h1>
             <p className="small">ร้านส้มตำแม่น้อย · ท่าน้ำกำปง</p>
             <p>ฟังลูกค้าสั่ง แล้วจำให้ได้ว่าใครกินอะไร</p>
-            <button className="go" onClick={() => setIntro({ variant: "pitch", then: startDemo })}>ทดลองเล่น 5 คิว</button>
+            <button className="go" onClick={() => {
+              startSound(quiet.current);
+              setIntro({ variant: "pitch", then: startDemo });
+            }}>ทดลองเล่น 5 คิว</button>
             <button className="go story-go" onClick={startStory}>โหมดเรื่องราว · 7 วันกับร้านของแม่</button>
             <button className="ghost" onClick={() => begin(s.save)}>โหมดทั่วไป{s.save.day > 1 ? " · เล่นต่อ" : ""} · วันที่ {s.save.day}</button>
             <button className="ghost view-board" onClick={() => setStandings(settings())}>ดูอันดับบนเครื่องนี้</button>
